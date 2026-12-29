@@ -2,14 +2,17 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AcceptEntry } from '../src/accept.ts';
+import { isitagentready } from '../src/adapters/isitagentready.ts';
 import { loadCatalog } from '../src/catalog.ts';
+import { consolidate } from '../src/consolidate.ts';
 import type { Options } from '../src/inputs.ts';
 import { finish, liveEnv, run, TOOL } from '../src/run.ts';
 import { renderBadge } from '../src/render/badge.ts';
 import { renderJson } from '../src/render/json.ts';
 import { renderFailingPages, renderScorecard } from '../src/render/scorecard.ts';
 import type { ScannerId, ScannerRun } from '../src/types.ts';
-import { available, stub, stubEnv, stubs, tracked } from './stubs.ts';
+import { available, availableRun, checkResult, stub, stubEnv, stubs, tracked } from './stubs.ts';
 
 const OPTIONS: Options = {
   urls: ['https://a.test/', 'https://a.test/b'],
@@ -17,6 +20,7 @@ const OPTIONS: Options = {
   failOn: 'none',
   outputDir: 'out',
   afdocsConfig: null,
+  acceptList: null,
 };
 
 describe('run', () => {
@@ -157,6 +161,182 @@ describe('run', () => {
       afdocs: down('afdocs'),
     });
     expect((await run({ ...OPTIONS, failOn: 'fail' }, stubEnv({ adapters }))).exitCode).toBe(0);
+  });
+});
+
+describe('run: accept list', () => {
+  // the rule that the stubbed afdocs answer lands on
+  const ruleOf = (scanner: ScannerId) => loadCatalog().rules.find((rule) => rule.checks[scanner])!.id;
+  const FAILING = ruleOf('afdocs');
+  const failing = () => stubs({ afdocs: stub('afdocs', async () => available('afdocs', 'fail')) });
+  const entry = (rule: string, pin: AcceptEntry['pin'] = null): AcceptEntry => (
+    { rule, reason: 'A private reason.', pin }
+  );
+  const unused = () => loadCatalog().rules.at(-1)!.id;
+
+  async function accepting(acceptList: AcceptEntry[] | null, adapters = failing()) {
+    const lines: string[] = [];
+    const written = new Map<string, string>();
+    const result = await run(
+      { ...OPTIONS, failOn: 'fail', acceptList },
+      stubEnv(
+        { adapters, writeFile: async (path, data) => { written.set(path, data); } },
+        (line) => lines.push(line),
+      ),
+    );
+    return { ...result, lines: lines.filter((line) => line.startsWith('accept-file:')), written };
+  }
+
+  it('exits 0 when the only failure is accepted', async () => {
+    const { report, exitCode, failure, written, files } = await accepting([entry(FAILING)]);
+
+    expect([exitCode, failure]).toEqual([0, null]);
+    expect(report.tally).toMatchObject({ fail: 0, accepted: 1 });
+    expect(written.get(files.json)).toBe(renderJson(report));
+  });
+
+  it('exits 1 when another rule still fails, and counts only that one', async () => {
+    const adapters = stubs({
+      isitagentready: stub('isitagentready', async () => available('isitagentready', 'fail')),
+      afdocs: stub('afdocs', async () => available('afdocs', 'fail')),
+    });
+    const before = (await accepting(null, adapters)).report.tally.fail;
+    expect(before).toBe(2);
+
+    const { exitCode, failure } = await accepting([entry(FAILING)], adapters);
+
+    expect(exitCode).toBe(1);
+    expect(failure).toMatch(/^1 rule fails, and fail-on is fail/);
+  });
+
+  it('logs the count, each unused entry and each broken pin, with no reason or message', async () => {
+    const passing = ruleOf('isitagentready');
+    const { lines, report } = await accepting([
+      entry(unused()), entry(passing), entry(FAILING, { afdocs: ['An old message.'] }),
+    ]);
+    const verdict = (id: string) => report.rows.find((row) => row.ruleId === id)!.verdict;
+    expect([verdict(passing), verdict(unused())]).toEqual(['pass', 'skip']);
+
+    expect(lines).toEqual([
+      'accept-file: 0 rules accepted',
+      `accept-file: '${unused()}' was not judged this run, so its entry was not used`,
+      `accept-file: '${passing}' passes, so its entry may no longer be needed`,
+      `accept-file: '${FAILING}' is not accepted, its pin does not match: afdocs`,
+    ]);
+  });
+
+  it('counts one accepted rule in the singular', async () => {
+    expect((await accepting([entry(FAILING)])).lines).toEqual([`accept-file: 1 rule accepted: ${FAILING}`]);
+  });
+
+  it('names the accepted rules in the log, 20 at most, and no reason or message', async () => {
+    const { rules } = loadCatalog();
+    const mapped = rules.filter((rule) => rule.checks.afdocs);
+    const answer = (count: number) => stubs({
+      afdocs: stub('afdocs', async () => availableRun('afdocs', ...mapped.slice(0, count).map(
+        (rule) => checkResult('afdocs', rule.checks.afdocs![0]!, 'fail'),
+      ))),
+    });
+    const entries = mapped.slice(0, 22).map(({ id }) => entry(id));
+    const ids = entries.map(({ rule }) => rule);
+
+    expect((await accepting(entries.slice(0, 20), answer(20))).lines)
+      .toEqual([`accept-file: 20 rules accepted: ${ids.slice(0, 20).join(', ')}`]);
+    expect((await accepting(entries, answer(22))).lines)
+      .toEqual([`accept-file: 22 rules accepted: ${ids.slice(0, 20).join(', ')} and 2 more`]);
+  });
+
+  it('names every scanner of a broken pin on one line', async () => {
+    const adapters = stubs({
+      isagentready: stub('isagentready', async () => available('isagentready', 'fail')),
+      afdocs: stub('afdocs', async () => available('afdocs', 'fail')),
+    });
+    const { rows } = (await accepting(null, adapters)).report;
+    const [first] = rows.filter((row) => row.verdict === 'fail');
+    const scanners = Object.keys(first!.cells).filter((id) => first!.cells[id as ScannerId]!.status === 'fail');
+
+    const { lines } = await accepting([entry(first!.ruleId, { [scanners[0]!]: ['old'] })], adapters);
+
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toBe(
+      `accept-file: '${first!.ruleId}' is not accepted, its pin does not match: ${scanners.join(', ')}`,
+    );
+  });
+
+  describe('with several URLs, through the real adapter', () => {
+    const RULE = ruleOf('isitagentready');
+    const checkId = loadCatalog().rules.find(({ id }) => id === RULE)!.checks.isitagentready![0]!;
+
+    // one URL per answer; an answer is the message it fails with, or null for a pass
+    async function scanning(answers: Array<string | null>, pin: AcceptEntry['pin']) {
+      const queue = [...answers];
+      const env = stubEnv({ adapters: stubs({ isitagentready }) });
+      env.deps.fetch = async () => {
+        const message = queue.shift();
+        const check = message === null ? { status: 'pass', message: 'Fine.' } : { status: 'fail', message };
+        return new Response(JSON.stringify({ checks: { group: { [checkId]: check } } }));
+      };
+      const result = await run({
+        ...OPTIONS,
+        urls: answers.map((_, index) => `https://a.test/${index}`),
+        scanners: ['isitagentready'],
+        failOn: 'fail',
+        acceptList: [entry(RULE, pin)],
+      }, env);
+      return { ...result, row: result.report.rows.find((row) => row.ruleId === RULE)! };
+    }
+
+    it('counts a rule again when another URL starts failing for a different cause', async () => {
+      const pin = { isitagentready: ['Known cause.'] };
+      const before = await scanning(['Known cause.', null], pin);
+      const after = await scanning(['Known cause.', 'Different new cause.'], pin);
+
+      expect([before.exitCode, before.report.tally.fail, before.report.tally.accepted]).toEqual([0, 0, 1]);
+      expect([after.exitCode, after.report.tally.fail, after.report.tally.accepted]).toEqual([1, 1, 0]);
+      expect(after.row.accepted).toBeUndefined();
+      expect(after.scorecard).toContain('    - Pinned: Known cause.\n    - Now: Different new cause.\n');
+      expect(after.summary).toContain('Different new cause.');
+    });
+
+    it('accepts the rule when both messages are pinned', async () => {
+      const { exitCode, report } = await scanning(
+        ['Known cause.', 'Different new cause.'], { isitagentready: ['Known cause.', 'Different new cause.'] },
+      );
+
+      expect([exitCode, report.tally.fail, report.tally.accepted]).toEqual([0, 0, 1]);
+    });
+
+    it('still accepts the rule when one of the pinned messages is gone', async () => {
+      const { exitCode, report } = await scanning(
+        [null, 'Different new cause.'], { isitagentready: ['Known cause.', 'Different new cause.'] },
+      );
+
+      expect([exitCode, report.tally.accepted]).toEqual([0, 1]);
+    });
+
+    it('shows both messages of a rule accepted without a pin', async () => {
+      const { scorecard, row } = await scanning(['Known cause.', 'Different new cause.'], null);
+
+      expect(scorecard).toContain('  - IsItAgentReady 🔴 (2/2 pages):\n    - Known cause.\n    - Different new cause.\n');
+      expect(row.accepted!.messages).toEqual({ isitagentready: ['Known cause.', 'Different new cause.'] });
+      expect(row.cells.isitagentready!.message).toBe('Known cause.');
+    });
+  });
+
+  it('adds nothing to the report without a file', async () => {
+    const { report, written, files, lines } = await accepting(null);
+    const runs = await Promise.all(OPTIONS.scanners.map(
+      (id) => failing()[id].run({ urls: OPTIONS.urls, afdocsConfig: null }, stubEnv().deps),
+    ));
+    const env = stubEnv();
+
+    expect(written.get(files.json)).toBe(renderJson(consolidate({
+      catalog: env.catalog, runs, urls: OPTIONS.urls, tool: env.tool, now: env.now,
+    })));
+    expect(report).not.toHaveProperty('acceptList');
+    expect(report.tally).not.toHaveProperty('accepted');
+    expect(report.rows.filter((row) => 'accepted' in row)).toEqual([]);
+    expect(lines).toEqual([]);
   });
 });
 

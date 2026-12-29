@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { applyAcceptList, problemMessages } from '../../src/accept.ts';
 import { loadCatalog } from '../../src/catalog.ts';
 import { renderScorecard } from '../../src/render/scorecard.ts';
-import { buildReport, recorded } from './report-fixture.ts';
+import { buildReport, recorded, recordedRuns } from './report-fixture.ts';
 import type { Report } from '../../src/types.ts';
 
 // The recorded afdocs report is trimmed, so scoring it again would lose the
@@ -32,5 +33,20 @@ describe('the recorded report', () => {
 
     expect(scorecard).not.toMatch(/<(?!br>)[a-z/!]/i);
     await expect(scorecard).toMatchFileSnapshot('./__snapshots__/scorecard.md');
+  });
+
+  it('renders the scorecard with an accepted rule', async () => {
+    const { detail, runs } = await recordedRuns();
+    const catalog = loadCatalog();
+    const { rules } = catalog;
+    const ruleOf = (checkId: string) => rules.find((rule) => Object.values(rule.checks).flat().includes(checkId))!.id;
+    const report = applyAcceptList(recorded<Report>('report.json'), [
+      { rule: ruleOf('ia.ai-crawler-directives'), reason: 'Amazonbot is shut out on purpose.', pin: null },
+      { rule: ruleOf('ia.content-freshness'), reason: 'Dates are left out.', pin: { isagentready: ['An older message.'] } },
+    ], problemMessages(catalog, runs));
+    const scorecard = renderScorecard(report, { detail, failingPagesCap: 5, rules });
+
+    expect(scorecard).not.toMatch(/<(?!br>)[a-z/!]/i);
+    await expect(scorecard).toMatchFileSnapshot('./__snapshots__/scorecard-accepted.md');
   });
 });

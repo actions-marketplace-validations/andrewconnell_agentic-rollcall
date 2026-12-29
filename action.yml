@@ -14,7 +14,8 @@ inputs:
     default: isitagentready,isagentready,afdocs
   fail-on:
     description: >-
-      none only reports. fail fails the step when a rule fails.
+      none only reports. fail fails the step when a rule fails and is
+      not accepted.
     required: false
     default: none
   output-dir:
@@ -23,6 +24,10 @@ inputs:
     default: agentic-rollcall
   afdocs-config:
     description: Path to an afdocs config file, with pages and options.
+    required: false
+    default: ''
+  accept-file:
+    description: Path to a YAML file of rules that fail on purpose.
     required: false
     default: ''
 
@@ -36,15 +41,19 @@ outputs:
   failing-pages:
     description: Path of the file that lists every failing page.
   pass:
-    description: Rules that pass.
+    description: Rules that pass, without the accepted rules.
   warn:
-    description: Rules with a warning.
+    description: Rules with a warning, without the accepted rules.
   fail:
-    description: Rules that fail.
+    description: Rules that fail, without the accepted rules.
   skip:
     description: Rules that no scanner gave a verdict.
   applicable:
-    description: Rules that at least one scanner gave a verdict.
+    description: >-
+      Rules that at least one scanner gave a verdict, without the
+      accepted rules.
+  accepted:
+    description: Failing or warning rules the accept file took out of the counts.
   isitagentready-level:
     description: The level isitagentready.com reports.
   isagentready-score:

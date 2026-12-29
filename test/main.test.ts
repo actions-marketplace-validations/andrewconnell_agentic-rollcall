@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { loadCatalog } from '../src/catalog.ts';
 import { TOOL as CLI_TOOL } from '../src/cli.ts';
 import { liveIo, main, TOOL, type MainIo } from '../src/main.ts';
 import { available, stub, stubEnv, stubs, tracked } from './stubs.ts';
@@ -72,6 +73,7 @@ describe('the action', () => {
       fail: '0',
       skip: expect.stringMatching(/^\d+$/),
       applicable: expect.stringMatching(/^[1-9]\d*$/),
+      accepted: '0',
       'isitagentready-level': '3',
       'isagentready-score': '72',
       'afdocs-score': '91',
@@ -108,6 +110,22 @@ describe('the action', () => {
     expect(code).toBe(1);
     expect(err).toBe('::error::2 rules fail, and fail-on is fail. See "Fix first" in the scorecard: ## [x]/scorecard.md\n');
     expect(await outputs()).toMatchObject({ fail: '2' });
+  });
+
+  it('writes how many rules the accept file accepted', async () => {
+    const rule = loadCatalog().rules.find((found) => found.checks.afdocs)!.id;
+    const accept = join(folder, 'accept.yml');
+    await writeFile(accept, `accept:\n  - rule: ${rule}\n    reason: On purpose.\n`);
+    const adapters = stubs({ afdocs: stub('afdocs', async () => available('afdocs', 'fail')) });
+
+    expect(await main(io({
+      env: env({ 'INPUT_FAIL-ON': 'fail', 'INPUT_ACCEPT-FILE': accept }),
+      runEnv: (log) => stubEnv({ adapters }, log),
+    }))).toBe(0);
+
+    expect(await outputs()).toMatchObject({ accepted: '1', fail: '0' });
+    expect(out).toContain(`accept-file: 1 rule accepted: ${rule}\n`);
+    expect(err).toBe('');
   });
 
   it('writes no error line for a failing rule with fail-on none', async () => {
@@ -199,6 +217,24 @@ describe('the action', () => {
     expect(code).toBe(1);
     expect(err).toMatch(/^::error::.*\n$/);
     expect(err).toContain(`::error::afdocs-config: ${message}`);
+    expect(out).toBe('');
+    expect(called).toEqual([]);
+  });
+
+  it.each([
+    ['is missing', 'test/no-such.yml', 'cannot read test/no-such.yml: no such file'],
+    ['is not YAML', 'README.md', 'README.md is not valid YAML'],
+    ['has the wrong shape', '.nvmrc', '.nvmrc is not a mapping with an accept list'],
+  ])('exits 1 before any scan when the accept file %s', async (_name, path, message) => {
+    const { adapters, called } = tracked();
+    const code = await main(io({
+      env: env({ 'INPUT_ACCEPT-FILE': path }),
+      runEnv: (log) => stubEnv({ adapters }, log),
+    }));
+
+    expect(code).toBe(1);
+    expect(err).toMatch(/^::error::.*\n$/);
+    expect(err).toContain(`::error::accept-file: ${message}`);
     expect(out).toBe('');
     expect(called).toEqual([]);
   });

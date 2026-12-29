@@ -54,6 +54,7 @@ function outputs(result: RunResult, delimiter: MainIo['delimiter']): string {
   output('fail', String(tally.fail));
   output('skip', String(tally.skip));
   output('applicable', String(tally.applicable));
+  output('accepted', String(tally.accepted ?? 0));
   output('isitagentready-level', headline(result, 'isitagentready'));
   output('isagentready-score', headline(result, 'isagentready'));
   output('afdocs-score', headline(result, 'afdocs'));
@@ -77,6 +78,7 @@ export async function main({ env, runEnv, stdout, stderr, delimiter }: MainIo): 
       failOn: input(env, 'fail-on'),
       outputDir: input(env, 'output-dir'),
       afdocsConfig: input(env, 'afdocs-config'),
+      acceptFile: input(env, 'accept-file'),
     }, log);
     const result = await run(options, runEnv(log));
     if (env.GITHUB_STEP_SUMMARY) await appendFile(env.GITHUB_STEP_SUMMARY, result.summary);

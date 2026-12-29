@@ -8088,10 +8088,10 @@ var require_node2 = __commonJS({
       return node2.type === domelementtype_1.ElementType.CDATA;
     }
     exports.isCDATA = isCDATA;
-    function isText3(node2) {
+    function isText4(node2) {
       return node2.type === domelementtype_1.ElementType.Text;
     }
-    exports.isText = isText3;
+    exports.isText = isText4;
     function isComment(node2) {
       return node2.type === domelementtype_1.ElementType.Comment;
     }
@@ -8113,7 +8113,7 @@ var require_node2 = __commonJS({
         recursive = false;
       }
       var result;
-      if (isText3(node2)) {
+      if (isText4(node2)) {
         result = new Text(node2.data);
       } else if (isComment(node2)) {
         result = new Comment(node2.data);
@@ -33564,8 +33564,6 @@ var require_picomatch2 = __commonJS({
 import { parseArgs } from "node:util";
 
 // src/inputs.ts
-var import_yaml = __toESM(require_dist(), 1);
-import { readFileSync } from "node:fs";
 import { BlockList, isIP } from "node:net";
 
 // src/render/markdown.ts
@@ -33594,6 +33592,9 @@ function link(text4, url) {
 
 // src/adapters/shared.ts
 var RANK = { skip: 0, error: 1, pass: 2, warn: 3, fail: 4 };
+function isProblem(status) {
+  return status === "fail" || status === "warn";
+}
 function isObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -35143,11 +35144,15 @@ function unmappedRow(scanner, checkId, results) {
     cells: { [scanner]: cell3 }
   };
 }
-function tallyOf(rows) {
+function tallyOf(rows, { countAccepted = false } = {}) {
   const tally = { pass: 0, warn: 0, fail: 0, skip: 0, applicable: 0 };
-  for (const { verdict: verdict2 } of rows) tally[verdict2] += 1;
+  let accepted = 0;
+  for (const row of rows) {
+    if (row.accepted) accepted += 1;
+    else tally[row.verdict] += 1;
+  }
   tally.applicable = tally.pass + tally.warn + tally.fail;
-  return tally;
+  return countAccepted ? { ...tally, accepted } : tally;
 }
 function consolidate({ catalog: catalog2, runs, urls, tool, now }) {
   const [primary] = urls;
@@ -35184,6 +35189,144 @@ function consolidate({ catalog: catalog2, runs, urls, tool, now }) {
     rows,
     unmapped: unmappedChecks(catalog2, available).map(({ scanner, checkId, results }) => unmappedRow(scanner, checkId, results)),
     raw: Object.fromEntries(available.map((run5) => [run5.scanner, run5.raw]))
+  };
+}
+
+// src/files.ts
+var import_yaml = __toESM(require_dist(), 1);
+import { readFileSync } from "node:fs";
+function readText(input, path) {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    const { code } = error;
+    throw new Error(`${input}: cannot read ${path}: ${code === "ENOENT" ? "no such file" : code}`);
+  }
+}
+function parseYaml(input, path, content3) {
+  try {
+    return (0, import_yaml.parse)(content3, { logLevel: "error" });
+  } catch (error) {
+    const [at] = error instanceof import_yaml.YAMLParseError && error.linePos || [];
+    const where = at === void 0 ? "" : ` (line ${at.line}, column ${at.col})`;
+    throw new Error(`${input}: ${path} is not valid YAML${where}`);
+  }
+}
+
+// src/accept.ts
+var ENTRY_KEYS = ["rule", "reason", "pin"];
+function isText2(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+function collapsed(message) {
+  return message.trim().replace(/\s+/g, " ");
+}
+function quoted(value) {
+  return /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? ` '${value}'` : "";
+}
+function checkKeys(map, known, where) {
+  const unknown = Object.keys(map).find((key) => !known.includes(key));
+  if (unknown !== void 0) throw new Error(`${where}: unknown key${quoted(unknown)}`);
+}
+function parsePin(value, rule, where) {
+  if (value === void 0) return null;
+  if (!isObject(value)) throw new Error(`${where}: 'pin' must be a mapping of scanner to message`);
+  const pins = Object.entries(value);
+  if (pins.length === 0) throw new Error(`${where}: 'pin' must name at least one scanner`);
+  return Object.fromEntries(pins.map(([scanner, pinned]) => {
+    if (!SCANNER_IDS.includes(scanner)) {
+      throw new Error(
+        `${where}: unknown scanner${quoted(scanner)} under 'pin', use ${SCANNER_IDS.join(", ")}`
+      );
+    }
+    if (!rule.checks[scanner]?.length) {
+      throw new Error(
+        `${where}: no check of '${scanner}' is mapped to rule '${rule.id}', so this pin cannot match`
+      );
+    }
+    const messages = Array.isArray(pinned) ? pinned : [pinned];
+    if (messages.length === 0 || !messages.every(isText2)) {
+      throw new Error(`${where}: the pin for '${scanner}' must be a message or a list of messages`);
+    }
+    if (new Set(messages.map(collapsed)).size < messages.length) {
+      throw new Error(`${where}: the pin for '${scanner}' lists a message twice`);
+    }
+    return [scanner, messages];
+  }));
+}
+function parseAcceptFile(path, content3, catalog2) {
+  const file = `accept-file: ${path}`;
+  const data = parseYaml("accept-file", path, content3);
+  if (data === null) return [];
+  if (isObject(data)) checkKeys(data, ["accept"], file);
+  if (!isObject(data) || !Array.isArray(data.accept)) {
+    throw new Error(`${file} is not a mapping with an accept list`);
+  }
+  const seen = /* @__PURE__ */ new Set();
+  return data.accept.map((entry, index2) => {
+    const at = `${file}: entry ${index2 + 1}`;
+    if (!isObject(entry)) throw new Error(`${at} is not a mapping`);
+    checkKeys(entry, ENTRY_KEYS, at);
+    const { rule, reason, pin } = entry;
+    if (!isText2(rule)) throw new Error(`${at}: 'rule' must be a rule id`);
+    const known = catalog2.rules.find(({ id }) => id === rule);
+    if (known === void 0) throw new Error(`${at}: unknown rule${quoted(rule)}`);
+    if (seen.has(rule)) throw new Error(`${at}: rule '${rule}' is listed twice`);
+    seen.add(rule);
+    const where = `${at} (${rule})`;
+    if (!isText2(reason)) throw new Error(`${where}: 'reason' must be text that is not empty`);
+    return { rule, reason, pin: parsePin(pin, known, where) };
+  });
+}
+function problemMessages(catalog2, runs) {
+  const found = /* @__PURE__ */ new Map();
+  for (const run5 of runs) {
+    for (const check24 of run5.available ? run5.checks : []) {
+      const rule = ruleFor(catalog2, run5.scanner, check24.checkId);
+      if (rule === void 0) continue;
+      const byScanner = found.get(rule.id) ?? {};
+      const known = byScanner[run5.scanner] ?? [];
+      for (const message of check24.messages ?? (isProblem(check24.status) ? [check24.message] : [])) {
+        if (known.some((other) => collapsed(other) === collapsed(message))) continue;
+        known.push(message);
+        found.set(rule.id, { ...byScanner, [run5.scanner]: known });
+      }
+    }
+  }
+  return found;
+}
+function brokenPins(rule, pin, messages) {
+  return SCANNER_IDS.flatMap((scanner) => {
+    const pinned = pin[scanner] ?? [];
+    const covered = new Set(pinned.map(collapsed));
+    return (messages[scanner] ?? []).filter((message) => !covered.has(collapsed(message))).map((current) => ({ rule, scanner, pinned, current }));
+  });
+}
+function applyAcceptList(report, entries, messages) {
+  const unused = [];
+  const unmatchedPins = [];
+  const accepted = /* @__PURE__ */ new Map();
+  for (const { rule, reason, pin } of entries) {
+    const row = report.rows.find(({ ruleId }) => ruleId === rule);
+    if (row === void 0) continue;
+    if (row.verdict === "pass" || row.verdict === "skip") {
+      unused.push(rule);
+      continue;
+    }
+    const said = messages.get(rule);
+    const broken = pin === null ? [] : brokenPins(rule, pin, said);
+    if (broken.length === 0) accepted.set(rule, { reason, messages: said });
+    else unmatchedPins.push(...broken);
+  }
+  const rows = report.rows.map((row) => {
+    const note = accepted.get(row.ruleId);
+    return note === void 0 ? row : { ...row, accepted: note };
+  });
+  return {
+    ...report,
+    tally: tallyOf(rows, { countAccepted: true }),
+    rows,
+    acceptList: { unused, unmatchedPins }
   };
 }
 
@@ -35268,25 +35411,8 @@ var CONFIG_KEYS = [
   ["options", isObject],
   ["pages", (value) => Array.isArray(value) && value.every(isPage)]
 ];
-function readText(path) {
-  try {
-    return readFileSync(path, "utf8");
-  } catch (error) {
-    const { code } = error;
-    throw new Error(`afdocs-config: cannot read ${path}: ${code === "ENOENT" ? "no such file" : code}`);
-  }
-}
-function parseYaml(path, content3) {
-  try {
-    return (0, import_yaml.parse)(content3, { logLevel: "error" });
-  } catch (error) {
-    const [at] = error instanceof import_yaml.YAMLParseError && error.linePos || [];
-    const where = at === void 0 ? "" : ` (line ${at.line}, column ${at.col})`;
-    throw new Error(`afdocs-config: ${path} is not valid YAML${where}`);
-  }
-}
 function readAfdocsConfig(path, log) {
-  const config = parseYaml(path, readText(path));
+  const config = parseYaml("afdocs-config", path, readText("afdocs-config", path));
   if (!isObject(config)) throw new Error(`afdocs-config: ${path} is not a mapping`);
   for (const [key, valid] of CONFIG_KEYS) {
     if (config[key] !== void 0 && !valid(config[key])) {
@@ -35300,6 +35426,9 @@ function readAfdocsConfig(path, log) {
   }
   return config;
 }
+function readAcceptFile(path) {
+  return parseAcceptFile(path, readText("accept-file", path), loadCatalog());
+}
 function parseInputs(raw, log) {
   const scanners = parseScanners(raw.scanners);
   const failOn = raw.failOn.trim() || "none";
@@ -35308,12 +35437,14 @@ function parseInputs(raw, log) {
   }
   const urls = parseUrls(raw.urls, scanners.some((id) => id !== "afdocs"));
   const configPath = raw.afdocsConfig.trim();
+  const acceptPath = raw.acceptFile.trim();
   return {
     urls,
     scanners,
     failOn,
     outputDir: raw.outputDir.trim() || "agentic-rollcall",
-    afdocsConfig: configPath === "" ? null : readAfdocsConfig(configPath, log)
+    afdocsConfig: configPath === "" ? null : readAfdocsConfig(configPath, log),
+    acceptList: acceptPath === "" ? null : readAcceptFile(acceptPath)
   };
 }
 
@@ -36587,14 +36718,14 @@ async function checkLlmsTxtExists(ctx) {
     try {
       const response = await ctx.http.fetch(url);
       const contentType = response.headers.get("content-type") ?? "";
-      const isText3 = contentType.includes("text/");
+      const isText4 = contentType.includes("text/");
       checkedUrls.push({
         url,
         status: response.status,
         redirected: response.redirected,
         finalUrl: response.redirected ? response.url : void 0
       });
-      if (response.ok && isText3) {
+      if (response.ok && isText4) {
         const content3 = await response.text();
         const trimmed = content3.trimStart().toLowerCase();
         const looksLikeHtml2 = trimmed.startsWith("<!") || trimmed.startsWith("<html");
@@ -36642,14 +36773,14 @@ async function checkLlmsTxtExists(ctx) {
       try {
         const response = await ctx.http.fetch(fallbackUrl);
         const contentType = response.headers.get("content-type") ?? "";
-        const isText3 = contentType.includes("text/");
+        const isText4 = contentType.includes("text/");
         checkedUrls.push({
           url: fallbackUrl,
           status: response.status,
           redirected: response.redirected,
           finalUrl: response.redirected ? response.url : void 0
         });
-        if (response.ok && isText3) {
+        if (response.ok && isText4) {
           const content3 = await response.text();
           const trimmed = content3.trimStart().toLowerCase();
           const looksLikeHtml2 = trimmed.startsWith("<!") || trimmed.startsWith("<html");
@@ -53803,7 +53934,7 @@ var ApiTransportError = class extends Error {
 };
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var isScanResult = (value) => isRecord(value) && typeof value.id === "string" && typeof value.domain === "string" && typeof value.status === "string" && ["pending", "running", "completed", "failed", "canceled"].includes(value.status) && (value.retry_after === void 0 || typeof value.retry_after === "number" && Number.isFinite(value.retry_after) && value.retry_after >= 0);
-var isText2 = (value) => typeof value === "string";
+var isText3 = (value) => typeof value === "string";
 var optional = (check24) => (value) => value === void 0 || value === null || check24(value);
 var listOf = (check24) => (value) => Array.isArray(value) && value.every(check24);
 var shape = (fields) => (value) => isRecord(value) && Object.entries(fields).every(([key, check24]) => check24(value[key]));
@@ -53813,44 +53944,44 @@ var CATEGORY_STATES = ["scored", "not_applicable", "unavailable"];
 var hasPercentageOfState = (value) => isRecord(value) && CATEGORY_STATES.includes(value.state) && (value.state !== "scored" || isPercentage(value.percentage));
 var allOf = (...checks) => (value) => checks.every((check24) => check24(value));
 var isReportCheckpoint = shape({
-  checkpoint_id: isText2,
-  legacy_ids: listOf(isText2),
-  name: isText2,
-  role: isText2,
-  status: isText2,
+  checkpoint_id: isText3,
+  legacy_ids: listOf(isText3),
+  name: isText3,
+  role: isText3,
+  status: isText3,
   score: optional(isAmount),
   max_score: optional(isAmount),
   applicable: (value) => typeof value === "boolean",
-  details: optional(isText2),
-  stage: optional(isText2),
-  strength: optional(isText2),
-  fix: optional(shape({ summary: isText2, steps: listOf(shape({ order: isAmount, action: isText2 })) })),
-  verify: optional(shape({ command: optional(isText2) }))
+  details: optional(isText3),
+  stage: optional(isText3),
+  strength: optional(isText3),
+  fix: optional(shape({ summary: isText3, steps: listOf(shape({ order: isAmount, action: isText3 })) })),
+  verify: optional(shape({ command: optional(isText3) }))
 });
-var isGateMessage = shape({ message: shape({ text: isText2 }) });
+var isGateMessage = shape({ message: shape({ text: isText3 }) });
 var isReportShape = shape({
-  id: isText2,
-  domain: isText2,
-  outcome: shape({ status: isText2, reason: optional(isText2) }),
+  id: isText3,
+  domain: isText3,
+  outcome: shape({ status: isText3, reason: optional(isText3) }),
   access_gate: shape({
     checkpoint: optional(isReportCheckpoint),
     blocker: optional(isGateMessage),
     remedy: optional(isGateMessage)
   }),
   categories: listOf(allOf(shape({
-    label: isText2,
+    label: isText3,
     weight: isPercentage,
-    unavailable_reason: optional(isText2),
+    unavailable_reason: optional(isText3),
     checkpoints: listOf(isReportCheckpoint)
   }), hasPercentageOfState)),
-  panels: listOf(shape({ label: isText2, checkpoints: listOf(isReportCheckpoint) })),
+  panels: listOf(shape({ label: isText3, checkpoints: listOf(isReportCheckpoint) })),
   issues: listOf(shape({
-    checkpoint_id: isText2,
-    name: isText2,
-    status: isText2,
-    stage: optional(isText2),
-    strength: optional(isText2),
-    recommendation: optional(isText2),
+    checkpoint_id: isText3,
+    name: isText3,
+    status: isText3,
+    stage: optional(isText3),
+    strength: optional(isText3),
+    recommendation: optional(isText3),
     score_impact: optional(shape({ score_delta: isAmount, exact_score_delta: isAmount }))
   }))
 });
@@ -54253,6 +54384,7 @@ function mergeChecks(responses) {
         const check24 = isObject(value) ? value : {};
         const page = { url, status: STATUSES3.get(check24.status) ?? "error" };
         const message = text(check24.message);
+        const messages = isProblem(page.status) ? [message] : [];
         const result = results.get(checkId);
         if (result === void 0) {
           results.set(checkId, {
@@ -54261,11 +54393,13 @@ function mergeChecks(responses) {
             status: page.status,
             message,
             link: null,
-            pages: [page]
+            pages: [page],
+            messages
           });
           continue;
         }
         result.pages.push(page);
+        result.messages.push(...messages);
         if (RANK[page.status] > RANK[result.status]) {
           result.status = page.status;
           result.message = message;
@@ -54421,6 +54555,7 @@ var DOTS = {
 };
 var SEVERITIES2 = ["high", "medium", "low", null];
 var LEGEND = "Each dot is the scanner's own verdict: \u{1F7E2} pass, \u{1F7E1} warn, \u{1F534} fail, \u26AA skip (does not apply, or no verdict), \u26AB error (the scanner could not run the check). An empty cell means that the scanner does not check the rule or was unavailable. (n/m pages) means that n of the m pages the scanner tested fail; afdocs passes some checks on a threshold, so a passing rule can still have failing pages. \u2020 means that the answers differ with the pages judged: a site-wide rule varied between pages, or a scanner failed only pages that no passing scanner passed.";
+var ACCEPTED_LEGEND = "\u2611\uFE0F accepted by the site owner (not counted).";
 var SUMMARY_CAP_BYTES = 1e6;
 function cellsOf(row) {
   return SCANNER_IDS.flatMap((id) => {
@@ -54473,34 +54608,88 @@ var PROBLEMS = {
   fail: { word: "Failing", pages: pageCount },
   warn: { word: "Warning", pages: warnCount }
 };
-function problemItem(row, verdict2, rules) {
-  const { word, pages } = PROBLEMS[verdict2];
-  const cells = cellsOf(row).filter(([, found]) => found.status === verdict2);
-  const goal = rules.find((rule) => rule.id === row.ruleId)?.description;
-  const messages = cells.map(([id, found]) => {
-    const message = found.message === "" ? "" : `: ${inline(shorten(found.message))}`;
-    return `  - ${id}${pages(found)}${message}`;
-  });
+function quoted2(text4) {
+  return text4.trim() === "" ? "(no message)" : cell(shorten(text4));
+}
+function severityWords({ severity }) {
+  return severity === null ? "" : ` (${severity})`;
+}
+function messageLine(lead, { message }) {
+  return `  - ${lead}${message === "" ? "" : `: ${inline(shorten(message))}`}`;
+}
+function linkLines(row, cells) {
   const sources = [
     ...cells.map(([id, found]) => [SCANNERS[id].name, found.link ?? ""]),
-    ...(verdict2 === "fail" ? row.references : []).map((url) => ["reference", url])
+    ...(row.verdict === "fail" ? row.references : []).map((url) => ["reference", url])
   ];
   const links2 = /* @__PURE__ */ new Map();
   for (const [label, url] of sources) {
     const href = webUrl(url);
     if (href !== null && !links2.has(href)) links2.set(href, link(label, url));
   }
-  const severity = row.severity === null ? "" : ` (${row.severity})`;
-  const list3 = links2.size === 0 ? [] : [`  - Links: ${[...links2.values()].join(", ")}`];
+  return links2.size === 0 ? [] : [`  - Links: ${[...links2.values()].join(", ")}`];
+}
+function pinLines({ acceptList }, { ruleId }) {
+  const broken = (acceptList?.unmatchedPins ?? []).filter(({ rule }) => rule === ruleId);
+  return SCANNER_IDS.flatMap((id) => {
+    const own3 = broken.filter(({ scanner }) => scanner === id);
+    const [first] = own3;
+    if (first === void 0) return [];
+    return [
+      first.pinned.length === 0 ? `  - In the accept file, but the pin does not cover ${id}.` : `  - In the accept file, but ${id} says something that is not pinned.`,
+      ...first.pinned.map((message) => `    - Pinned: ${quoted2(message)}`),
+      ...own3.map(({ current }) => `    - Now: ${quoted2(current)}`)
+    ];
+  });
+}
+function problemItem(report, row, verdict2, rules) {
+  const { word, pages } = PROBLEMS[verdict2];
+  const cells = cellsOf(row).filter(([, found]) => found.status === verdict2);
+  const goal = rules.find((rule) => rule.id === row.ruleId)?.description;
   return [
-    `- ${DOTS[verdict2]} **${word}: ${inline(row.title)}**${severity}`,
+    `- ${DOTS[verdict2]} **${word}: ${inline(row.title)}**${severityWords(row)}`,
     ...goal === void 0 ? [] : [`  - Goal: ${inline(goal)}`],
-    ...messages,
-    ...list3
+    ...cells.map(([id, found]) => messageLine(`${id}${pages(found)}`, found)),
+    ...pinLines(report, row),
+    ...linkLines(row, cells)
   ];
 }
-function problems(rows, verdict2, rules) {
-  return rows.filter((row) => row.verdict === verdict2).toSorted((a, b) => SEVERITIES2.indexOf(a.severity) - SEVERITIES2.indexOf(b.severity)).flatMap((row) => problemItem(row, verdict2, rules));
+function bySeverity(rows) {
+  return rows.toSorted((a, b) => SEVERITIES2.indexOf(a.severity) - SEVERITIES2.indexOf(b.severity));
+}
+function problems(report, verdict2, rules) {
+  const rows = report.rows.filter((row) => row.verdict === verdict2 && row.accepted === void 0);
+  return bySeverity(rows).flatMap((row) => problemItem(report, row, verdict2, rules));
+}
+function acceptedScanners(row) {
+  const cells = cellsOf(row).filter(
+    (found) => isProblem(found[1].status)
+  );
+  return [
+    ...cells.flatMap(([id, found]) => {
+      const lead = `${SCANNERS[id].name} ${DOTS[found.status]}${PROBLEMS[found.status].pages(found)}`;
+      const messages = row.accepted?.messages?.[id] ?? [found.message];
+      if (messages.length === 1) return [messageLine(lead, { message: messages[0] })];
+      return [`  - ${lead}:`, ...messages.map((message) => `    - ${quoted2(message)}`)];
+    }),
+    ...linkLines(row, cells)
+  ];
+}
+function unusedEntries({ rows, acceptList }) {
+  return (acceptList?.unused ?? []).map((id) => {
+    const row = rows.find(({ ruleId }) => ruleId === id);
+    return row.verdict === "pass" ? `- ${inline(row.title)} passes now. If it keeps passing, remove it from the accept file.` : `- ${inline(row.title)} was not judged this run, so its entry was not used.`;
+  });
+}
+function acceptedLines(report, { short }) {
+  const entries = bySeverity(report.rows.filter((row) => row.accepted !== void 0)).flatMap((row) => [
+    `- \u2611\uFE0F **${inline(row.title)}**${severityWords(row)}`,
+    `  - Reason: ${quoted2(row.accepted.reason)}`,
+    ...short ? [] : acceptedScanners(row)
+  ]);
+  const unused = unusedEntries(report);
+  if (unused.length === 0) return entries;
+  return [...entries, ...entries.length === 0 ? [] : [""], "Not needed this run:", ...unused];
 }
 function disagreements(rows) {
   const lines = rows.filter((row) => row.flag === "disagreement").flatMap((row) => cellsOf(row).map(([id, found], index2) => {
@@ -54521,7 +54710,8 @@ function table(rows) {
   const lines = rows.map((row, index2) => {
     const category = row.category === rows[index2 - 1]?.category ? "" : cell(row.category);
     const statuses = SCANNER_IDS.map((id) => statusCell(row, row.cells[id]));
-    return `| ${[category, cell(row.title), ...statuses].join(" | ")} |`;
+    const title = `${cell(row.title)}${row.accepted === void 0 ? "" : " \u2611\uFE0F"}`;
+    return `| ${[category, title, ...statuses].join(" | ")} |`;
   });
   return [
     `| Category | Rule | ${SCANNER_IDS.join(" | ")} |`,
@@ -54566,25 +54756,30 @@ function details(report, detail) {
     return block(`### ${id} detail`, body === "" ? [] : [body]);
   });
 }
+function legend(rows) {
+  return rows.some((row) => row.accepted !== void 0) ? `${LEGEND} ${ACCEPTED_LEGEND}` : LEGEND;
+}
 function topLines(report, rules) {
-  const { pass, warn, fail, skip } = report.tally;
+  const { pass, warn, fail, skip, accepted = 0 } = report.tally;
+  const acceptedCount = accepted > 0 ? ` \xB7 ${accepted} \u2611\uFE0F accepted` : "";
   return [
     `## Rollcall for Agent Readiness: ${inline(report.target.primary)}`,
     "",
     ...report.scanners.map((scanner) => scannerLine(report, scanner)),
     "",
-    `${pass} \u{1F7E2} pass \xB7 ${warn} \u{1F7E1} warn \xB7 ${fail} \u{1F534} fail \xB7 ${skip} \u26AA skip`,
+    `${pass} \u{1F7E2} pass \xB7 ${warn} \u{1F7E1} warn \xB7 ${fail} \u{1F534} fail \xB7 ${skip} \u26AA skip${acceptedCount}`,
     "",
-    ...block("### Fix first", problems(report.rows, "fail", rules)),
-    ...block("### Warnings", problems(report.rows, "warn", rules))
+    ...block("### Fix first", problems(report, "fail", rules)),
+    ...block("### Warnings", problems(report, "warn", rules))
   ];
 }
 function renderScorecard(report, { detail, failingPagesCap, rules }) {
   const pages = pageLists(report, "####", failingPagesCap);
   const lines = [
     ...topLines(report, rules),
+    ...block("### Accepted", acceptedLines(report, { short: false })),
     ...block("### Scanners disagree", disagreements(report.rows)),
-    ...report.rows.length === 0 ? [] : block("### All rules", [LEGEND, "", ...table(report.rows)]),
+    ...report.rows.length === 0 ? [] : block("### All rules", [legend(report.rows), "", ...table(report.rows)]),
     ...block("### Unmapped checks", table(report.unmapped)),
     ...pages.length === 0 ? [] : ["### Pages to fix", "", ...pages],
     ...details(report, detail)
@@ -54597,14 +54792,18 @@ function renderSummary(report, { scorecard, path, rules }) {
   const note = `
 This scorecard is shortened, because the full one is too long for a job summary. The full scorecard is in the output file ${inline(path)}.
 `;
-  let room = SUMMARY_CAP_BYTES - Buffer.byteLength(note);
+  const accepted = block("### Accepted", acceptedLines(report, { short: true }));
+  const tail = accepted.length === 0 ? "" : `
+
+${accepted.join("\n").trimEnd()}`;
+  let room = SUMMARY_CAP_BYTES - Buffer.byteLength(note) - Buffer.byteLength(tail);
   const kept = [];
   for (const line of topLines(report, rules)) {
     room -= Buffer.byteLength(line) + 1;
     if (room < 0) break;
     kept.push(line);
   }
-  return `${kept.join("\n").trimEnd()}
+  return `${kept.join("\n").trimEnd()}${tail}
 ${note}`;
 }
 function renderFailingPages(report) {
@@ -54619,6 +54818,7 @@ function renderFailingPages(report) {
 var { version } = JSON.parse(readFileSync2(new URL("../package.json", import.meta.url), "utf8"));
 var TOOL = { name: "agentic-rollcall", version };
 var FAILING_PAGES_CAP = 10;
+var LOGGED_RULES_CAP = 20;
 var HOSTED_DEADLINE_MINUTES = 10;
 var AFDOCS_DEADLINE_MINUTES = 45;
 var EXIT_GRACE_MS = 5e3;
@@ -54676,6 +54876,21 @@ function detailOf(adapter, raw, primary, log) {
     return "";
   }
 }
+function logAccepted({ rows, tally, acceptList }, log) {
+  const { unused, unmatchedPins } = acceptList;
+  const count2 = tally.accepted;
+  const ids = rows.filter((row) => row.accepted !== void 0).map((row) => row.ruleId);
+  const named = ids.slice(0, LOGGED_RULES_CAP).join(", ");
+  const more = count2 > LOGGED_RULES_CAP ? ` and ${count2 - LOGGED_RULES_CAP} more` : "";
+  log(`accept-file: ${count2} ${count2 === 1 ? "rule" : "rules"} accepted${count2 > 0 ? `: ${named}${more}` : ""}`);
+  for (const rule of unused) {
+    log(rows.find(({ ruleId }) => ruleId === rule).verdict === "pass" ? `accept-file: '${rule}' passes, so its entry may no longer be needed` : `accept-file: '${rule}' was not judged this run, so its entry was not used`);
+  }
+  for (const rule of new Set(unmatchedPins.map((pin) => pin.rule))) {
+    const scanners = new Set(unmatchedPins.filter((pin) => pin.rule === rule).map((pin) => pin.scanner));
+    log(`accept-file: '${rule}' is not accepted, its pin does not match: ${[...scanners].join(", ")}`);
+  }
+}
 function sending(id, host, urls) {
   return id === "isagentready" ? `${id}: sending the first URL to ${host}, which scans its site` : `${id}: sending ${urls.length} ${urls.length === 1 ? "URL" : "URLs"} to ${host}`;
 }
@@ -54688,13 +54903,15 @@ async function run4(options, env) {
   const runs = await Promise.all(
     adapters.map((adapter) => scan(adapter, { urls, afdocsConfig }, env))
   );
-  const report = consolidate({
+  const consolidated = consolidate({
     catalog: env.catalog,
     runs,
     urls,
     tool: env.tool,
     now: env.now
   });
+  const report = options.acceptList === null ? consolidated : applyAcceptList(consolidated, options.acceptList, problemMessages(env.catalog, runs));
+  if (options.acceptList !== null) logAccepted(report, env.deps.log);
   const detail = Object.fromEntries(runs.flatMap((found) => found.available ? [[
     found.scanner,
     detailOf(env.adapters[found.scanner], found.raw, report.target.primary, env.deps.log)
@@ -54732,9 +54949,10 @@ var USAGE = `Usage:
 
 Options:
   --scanners <a,b>         scanners to run: isitagentready, isagentready, afdocs
-  --fail-on <none|fail>    exit 1 when a rule fails (default: none)
+  --fail-on <none|fail>    exit 1 on an unaccepted failure (default: none)
   --output-dir <dir>       folder for the report files (default: agentic-rollcall)
   --afdocs-config <path>   afdocs config file, with pages and options
+  --accept-file <path>     YAML file of rules that fail on purpose
   --quiet                  do not print the scorecard
 
 A scan sends the URLs to the hosted scanners it runs.
@@ -54755,6 +54973,7 @@ function parseCommand(argv, log) {
       "fail-on": { type: "string", default: "" },
       "output-dir": { type: "string", default: "" },
       "afdocs-config": { type: "string", default: "" },
+      "accept-file": { type: "string", default: "" },
       quiet: { type: "boolean", default: false },
       version: { type: "boolean", default: false },
       help: { type: "boolean", default: false }
@@ -54770,7 +54989,8 @@ function parseCommand(argv, log) {
     scanners: values.scanners,
     failOn: values["fail-on"],
     outputDir: values["output-dir"],
-    afdocsConfig: values["afdocs-config"]
+    afdocsConfig: values["afdocs-config"],
+    acceptFile: values["accept-file"]
   }, log);
   return { kind: "scan", options, quiet: values.quiet };
 }
