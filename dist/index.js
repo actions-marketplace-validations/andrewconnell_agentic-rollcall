@@ -431,9 +431,9 @@ var require_anchors = __commonJS({
     "use strict";
     var identity = require_identity();
     var visit = require_visit();
-    function anchorIsValid(anchor) {
-      if (/[\x00-\x19\s,[\]{}]/.test(anchor)) {
-        const sa = JSON.stringify(anchor);
+    function anchorIsValid(anchor2) {
+      if (/[\x00-\x19\s,[\]{}]/.test(anchor2)) {
+        const sa = JSON.stringify(anchor2);
         const msg = `Anchor must not contain whitespace or control characters: ${sa}`;
         throw new Error(msg);
       }
@@ -464,9 +464,9 @@ var require_anchors = __commonJS({
         onAnchor: (source) => {
           aliasObjects.push(source);
           prevAnchors ?? (prevAnchors = anchorNames(doc));
-          const anchor = findNewAnchor(prefix, prevAnchors);
-          prevAnchors.add(anchor);
-          return anchor;
+          const anchor2 = findNewAnchor(prefix, prevAnchors);
+          prevAnchors.add(anchor2);
+          return anchor2;
         },
         /**
          * With circular references, the source node is only resolved after all
@@ -713,12 +713,12 @@ var require_Alias = __commonJS({
     function getAliasCount(doc, node2, anchors2) {
       if (identity.isAlias(node2)) {
         const source = node2.resolve(doc);
-        const anchor = anchors2 && source && anchors2.get(source);
-        return anchor ? anchor.count * anchor.aliasCount : 0;
+        const anchor2 = anchors2 && source && anchors2.get(source);
+        return anchor2 ? anchor2.count * anchor2.aliasCount : 0;
       } else if (identity.isCollection(node2)) {
         let count2 = 0;
-        for (const item of node2.items) {
-          const c = getAliasCount(doc, item, anchors2);
+        for (const item2 of node2.items) {
+          const c = getAliasCount(doc, item2, anchors2);
           if (c > count2)
             count2 = c;
         }
@@ -1006,14 +1006,14 @@ var require_foldFlowLines = __commonJS({
     var FOLD_FLOW = "flow";
     var FOLD_BLOCK = "block";
     var FOLD_QUOTED = "quoted";
-    function foldFlowLines(text4, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+    function foldFlowLines(text6, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
       if (!lineWidth || lineWidth < 0)
-        return text4;
+        return text6;
       if (lineWidth < minContentWidth)
         minContentWidth = 0;
       const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent.length);
-      if (text4.length <= endStep)
-        return text4;
+      if (text6.length <= endStep)
+        return text6;
       const folds = [];
       const escapedFolds = {};
       let end = lineWidth - indent.length;
@@ -1030,14 +1030,14 @@ var require_foldFlowLines = __commonJS({
       let escStart = -1;
       let escEnd = -1;
       if (mode === FOLD_BLOCK) {
-        i = consumeMoreIndentedLines(text4, i, indent.length);
+        i = consumeMoreIndentedLines(text6, i, indent.length);
         if (i !== -1)
           end = i + endStep;
       }
-      for (let ch; ch = text4[i += 1]; ) {
+      for (let ch; ch = text6[i += 1]; ) {
         if (mode === FOLD_QUOTED && ch === "\\") {
           escStart = i;
-          switch (text4[i + 1]) {
+          switch (text6[i + 1]) {
             case "x":
               i += 3;
               break;
@@ -1054,12 +1054,12 @@ var require_foldFlowLines = __commonJS({
         }
         if (ch === "\n") {
           if (mode === FOLD_BLOCK)
-            i = consumeMoreIndentedLines(text4, i, indent.length);
+            i = consumeMoreIndentedLines(text6, i, indent.length);
           end = i + indent.length + endStep;
           split = void 0;
         } else {
           if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-            const next = text4[i + 1];
+            const next = text6[i + 1];
             if (next && next !== " " && next !== "\n" && next !== "	")
               split = i;
           }
@@ -1071,12 +1071,12 @@ var require_foldFlowLines = __commonJS({
             } else if (mode === FOLD_QUOTED) {
               while (prev === " " || prev === "	") {
                 prev = ch;
-                ch = text4[i += 1];
+                ch = text6[i += 1];
                 overflow = true;
               }
               const j = i > escEnd + 1 ? i - 2 : escStart - 1;
               if (escapedFolds[j])
-                return text4;
+                return text6;
               folds.push(j);
               escapedFolds[j] = true;
               end = j + endStep;
@@ -1091,39 +1091,39 @@ var require_foldFlowLines = __commonJS({
       if (overflow && onOverflow)
         onOverflow();
       if (folds.length === 0)
-        return text4;
+        return text6;
       if (onFold)
         onFold();
-      let res = text4.slice(0, folds[0]);
+      let res = text6.slice(0, folds[0]);
       for (let i2 = 0; i2 < folds.length; ++i2) {
         const fold = folds[i2];
-        const end2 = folds[i2 + 1] || text4.length;
+        const end2 = folds[i2 + 1] || text6.length;
         if (fold === 0)
           res = `
-${indent}${text4.slice(0, end2)}`;
+${indent}${text6.slice(0, end2)}`;
         else {
           if (mode === FOLD_QUOTED && escapedFolds[fold])
-            res += `${text4[fold]}\\`;
+            res += `${text6[fold]}\\`;
           res += `
-${indent}${text4.slice(fold + 1, end2)}`;
+${indent}${text6.slice(fold + 1, end2)}`;
         }
       }
       return res;
     }
-    function consumeMoreIndentedLines(text4, i, indent) {
+    function consumeMoreIndentedLines(text6, i, indent) {
       let end = i;
       let start = i + 1;
-      let ch = text4[start];
+      let ch = text6[start];
       while (ch === " " || ch === "	") {
         if (i < start + indent) {
-          ch = text4[++i];
+          ch = text6[++i];
         } else {
           do {
-            ch = text4[++i];
+            ch = text6[++i];
           } while (ch && ch !== "\n");
           end = i;
           start = i + 1;
-          ch = text4[start];
+          ch = text6[start];
         }
       }
       return end;
@@ -1351,22 +1351,22 @@ ${indent}${body}`;
       return `|${header}
 ${indent}${start}${value}${end}`;
     }
-    function plainString(item, ctx, onComment, onChompKeep) {
-      const { type, value } = item;
+    function plainString(item2, ctx, onComment, onChompKeep) {
+      const { type, value } = item2;
       const { actualString, implicitKey, indent, indentStep, inFlow } = ctx;
       if (implicitKey && value.includes("\n") || inFlow && /[[\]{},]/.test(value)) {
         return quotedString(value, ctx);
       }
       if (/^[\n\t ,[\]{}#&*!|>'"%@`]|^[?-]$|^[?-][ \t]|[\n:][ \t]|[ \t]\n|[\n\t ]#|[\n\t :]$/.test(value)) {
-        return implicitKey || inFlow || !value.includes("\n") ? quotedString(value, ctx) : blockString(item, ctx, onComment, onChompKeep);
+        return implicitKey || inFlow || !value.includes("\n") ? quotedString(value, ctx) : blockString(item2, ctx, onComment, onChompKeep);
       }
       if (!implicitKey && !inFlow && type !== Scalar.Scalar.PLAIN && value.includes("\n")) {
-        return blockString(item, ctx, onComment, onChompKeep);
+        return blockString(item2, ctx, onComment, onChompKeep);
       }
       if (containsDocumentMarker(value)) {
         if (indent === "") {
           ctx.forceBlockIndent = true;
-          return blockString(item, ctx, onComment, onChompKeep);
+          return blockString(item2, ctx, onComment, onChompKeep);
         } else if (implicitKey && indent === indentStep) {
           return quotedString(value, ctx);
         }
@@ -1381,10 +1381,10 @@ ${indent}`);
       }
       return implicitKey ? str : foldFlowLines.foldFlowLines(str, indent, foldFlowLines.FOLD_FLOW, getFoldOptions(ctx, false));
     }
-    function stringifyString(item, ctx, onComment, onChompKeep) {
+    function stringifyString(item2, ctx, onComment, onChompKeep) {
       const { implicitKey, inFlow } = ctx;
-      const ss = typeof item.value === "string" ? item : Object.assign({}, item, { value: String(item.value) });
-      let { type } = item;
+      const ss = typeof item2.value === "string" ? item2 : Object.assign({}, item2, { value: String(item2.value) });
+      let { type } = item2;
       if (type !== Scalar.Scalar.QUOTE_DOUBLE) {
         if (/[\x00-\x08\x0b-\x1f\x7f-\x9f\u{D800}-\u{DFFF}]/u.test(ss.value))
           type = Scalar.Scalar.QUOTE_DOUBLE;
@@ -1468,25 +1468,25 @@ var require_stringify = __commonJS({
         options: opt
       };
     }
-    function getTagObject(tags, item) {
-      if (item.tag) {
-        const match = tags.filter((t) => t.tag === item.tag);
+    function getTagObject(tags, item2) {
+      if (item2.tag) {
+        const match = tags.filter((t) => t.tag === item2.tag);
         if (match.length > 0)
-          return match.find((t) => t.format === item.format) ?? match[0];
+          return match.find((t) => t.format === item2.format) ?? match[0];
       }
       let tagObj = void 0;
       let obj;
-      if (identity.isScalar(item)) {
-        obj = item.value;
+      if (identity.isScalar(item2)) {
+        obj = item2.value;
         let match = tags.filter((t) => t.identify?.(obj));
         if (match.length > 1) {
           const testMatch = match.filter((t) => t.test);
           if (testMatch.length > 0)
             match = testMatch;
         }
-        tagObj = match.find((t) => t.format === item.format) ?? match.find((t) => !t.format);
+        tagObj = match.find((t) => t.format === item2.format) ?? match.find((t) => !t.format);
       } else {
-        obj = item;
+        obj = item2;
         tagObj = tags.find((t) => t.nodeClass && obj instanceof t.nodeClass);
       }
       if (!tagObj) {
@@ -1499,34 +1499,34 @@ var require_stringify = __commonJS({
       if (!doc.directives)
         return "";
       const props = [];
-      const anchor = (identity.isScalar(node2) || identity.isCollection(node2)) && node2.anchor;
-      if (anchor && anchors.anchorIsValid(anchor)) {
-        anchors$1.add(anchor);
-        props.push(`&${anchor}`);
+      const anchor2 = (identity.isScalar(node2) || identity.isCollection(node2)) && node2.anchor;
+      if (anchor2 && anchors.anchorIsValid(anchor2)) {
+        anchors$1.add(anchor2);
+        props.push(`&${anchor2}`);
       }
       const tag = node2.tag ?? (tagObj.default ? null : tagObj.tag);
       if (tag)
         props.push(doc.directives.tagString(tag));
       return props.join(" ");
     }
-    function stringify(item, ctx, onComment, onChompKeep) {
-      if (identity.isPair(item))
-        return item.toString(ctx, onComment, onChompKeep);
-      if (identity.isAlias(item)) {
+    function stringify(item2, ctx, onComment, onChompKeep) {
+      if (identity.isPair(item2))
+        return item2.toString(ctx, onComment, onChompKeep);
+      if (identity.isAlias(item2)) {
         if (ctx.doc.directives)
-          return item.toString(ctx);
-        if (ctx.resolvedAliases?.has(item)) {
+          return item2.toString(ctx);
+        if (ctx.resolvedAliases?.has(item2)) {
           throw new TypeError(`Cannot stringify circular structure without alias nodes`);
         } else {
           if (ctx.resolvedAliases)
-            ctx.resolvedAliases.add(item);
+            ctx.resolvedAliases.add(item2);
           else
-            ctx.resolvedAliases = /* @__PURE__ */ new Set([item]);
-          item = item.resolve(ctx.doc);
+            ctx.resolvedAliases = /* @__PURE__ */ new Set([item2]);
+          item2 = item2.resolve(ctx.doc);
         }
       }
       let tagObj = void 0;
-      const node2 = identity.isNode(item) ? item : ctx.doc.createNode(item, { onTagObj: (o) => tagObj = o });
+      const node2 = identity.isNode(item2) ? item2 : ctx.doc.createNode(item2, { onTagObj: (o) => tagObj = o });
       tagObj ?? (tagObj = getTagObject(ctx.doc.schema.tags, node2));
       const props = stringifyProps(node2, tagObj, ctx);
       if (props.length > 0)
@@ -1879,16 +1879,16 @@ var require_stringifyCollection = __commonJS({
       let chompKeep = false;
       const lines = [];
       for (let i = 0; i < items.length; ++i) {
-        const item = items[i];
+        const item2 = items[i];
         let comment2 = null;
-        if (identity.isNode(item)) {
-          if (!chompKeep && item.spaceBefore)
+        if (identity.isNode(item2)) {
+          if (!chompKeep && item2.spaceBefore)
             lines.push("");
-          addCommentBefore(ctx, lines, item.commentBefore, chompKeep);
-          if (item.comment)
-            comment2 = item.comment;
-        } else if (identity.isPair(item)) {
-          const ik = identity.isNode(item.key) ? item.key : null;
+          addCommentBefore(ctx, lines, item2.commentBefore, chompKeep);
+          if (item2.comment)
+            comment2 = item2.comment;
+        } else if (identity.isPair(item2)) {
+          const ik = identity.isNode(item2.key) ? item2.key : null;
           if (ik) {
             if (!chompKeep && ik.spaceBefore)
               lines.push("");
@@ -1896,7 +1896,7 @@ var require_stringifyCollection = __commonJS({
           }
         }
         chompKeep = false;
-        let str2 = stringify.stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
+        let str2 = stringify.stringify(item2, itemCtx, () => comment2 = null, () => chompKeep = true);
         if (comment2)
           str2 += stringifyComment.lineComment(str2, itemIndent, commentString(comment2));
         if (chompKeep && comment2)
@@ -1934,16 +1934,16 @@ ${indent}${line}` : "\n";
       let linesAtValue = 0;
       const lines = [];
       for (let i = 0; i < items.length; ++i) {
-        const item = items[i];
+        const item2 = items[i];
         let comment = null;
-        if (identity.isNode(item)) {
-          if (item.spaceBefore)
+        if (identity.isNode(item2)) {
+          if (item2.spaceBefore)
             lines.push("");
-          addCommentBefore(ctx, lines, item.commentBefore, false);
-          if (item.comment)
-            comment = item.comment;
-        } else if (identity.isPair(item)) {
-          const ik = identity.isNode(item.key) ? item.key : null;
+          addCommentBefore(ctx, lines, item2.commentBefore, false);
+          if (item2.comment)
+            comment = item2.comment;
+        } else if (identity.isPair(item2)) {
+          const ik = identity.isNode(item2.key) ? item2.key : null;
           if (ik) {
             if (ik.spaceBefore)
               lines.push("");
@@ -1951,19 +1951,19 @@ ${indent}${line}` : "\n";
             if (ik.comment)
               reqNewline = true;
           }
-          const iv = identity.isNode(item.value) ? item.value : null;
+          const iv = identity.isNode(item2.value) ? item2.value : null;
           if (iv) {
             if (iv.comment)
               comment = iv.comment;
             if (iv.commentBefore)
               reqNewline = true;
-          } else if (item.value == null && ik?.comment) {
+          } else if (item2.value == null && ik?.comment) {
             comment = ik.comment;
           }
         }
         if (comment)
           reqNewline = true;
-        let str = stringify.stringify(item, itemCtx, () => comment = null);
+        let str = stringify.stringify(item2, itemCtx, () => comment = null);
         reqNewline || (reqNewline = lines.length > linesAtValue || str.includes("\n"));
         if (i < items.length - 1) {
           str += ",";
@@ -2093,7 +2093,7 @@ var require_YAMLMap = __commonJS({
           else
             prev.value = _pair.value;
         } else if (sortEntries) {
-          const i = this.items.findIndex((item) => sortEntries(_pair, item) < 0);
+          const i = this.items.findIndex((item2) => sortEntries(_pair, item2) < 0);
           if (i === -1)
             this.items.push(_pair);
           else
@@ -2129,16 +2129,16 @@ var require_YAMLMap = __commonJS({
         const map = Type ? new Type() : ctx?.mapAsMap ? /* @__PURE__ */ new Map() : {};
         if (ctx?.onCreate)
           ctx.onCreate(map);
-        for (const item of this.items)
-          addPairToJSMap.addPairToJSMap(ctx, map, item);
+        for (const item2 of this.items)
+          addPairToJSMap.addPairToJSMap(ctx, map, item2);
         return map;
       }
       toString(ctx, onComment, onChompKeep) {
         if (!ctx)
           return JSON.stringify(this);
-        for (const item of this.items) {
-          if (!identity.isPair(item))
-            throw new Error(`Map items must all be pairs; found ${JSON.stringify(item)} instead`);
+        for (const item2 of this.items) {
+          if (!identity.isPair(item2))
+            throw new Error(`Map items must all be pairs; found ${JSON.stringify(item2)} instead`);
         }
         if (!ctx.allNullValues && this.hasAllNullValues(false))
           ctx = Object.assign({}, ctx, { allNullValues: true });
@@ -2253,8 +2253,8 @@ var require_YAMLSeq = __commonJS({
         if (ctx?.onCreate)
           ctx.onCreate(seq);
         let i = 0;
-        for (const item of this.items)
-          seq.push(toJS.toJS(item, String(i++), ctx));
+        for (const item2 of this.items)
+          seq.push(toJS.toJS(item2, String(i++), ctx));
         return seq;
       }
       toString(ctx, onComment, onChompKeep) {
@@ -2326,9 +2326,9 @@ var require_string = __commonJS({
       default: true,
       tag: "tag:yaml.org,2002:str",
       resolve: (str) => str,
-      stringify(item, ctx, onComment, onChompKeep) {
+      stringify(item2, ctx, onComment, onChompKeep) {
         ctx = Object.assign({ actualString: true }, ctx);
-        return stringifyString.stringifyString(item, ctx, onComment, onChompKeep);
+        return stringifyString.stringifyString(item2, ctx, onComment, onChompKeep);
       }
     };
     exports.string = string3;
@@ -2437,9 +2437,9 @@ var require_float = __commonJS({
       test: /^[-+]?(?:\.[0-9]+|[0-9]+\.[0-9]*)$/,
       resolve(str) {
         const node2 = new Scalar.Scalar(parseFloat(str));
-        const dot = str.indexOf(".");
-        if (dot !== -1 && str[str.length - 1] === "0")
-          node2.minFractionDigits = str.length - dot - 1;
+        const dot2 = str.indexOf(".");
+        if (dot2 !== -1 && str[str.length - 1] === "0")
+          node2.minFractionDigits = str.length - dot2 - 1;
         return node2;
       },
       stringify: stringifyNumber.stringifyNumber
@@ -2667,24 +2667,24 @@ var require_pairs = __commonJS({
     function resolvePairs(seq, onError) {
       if (identity.isSeq(seq)) {
         for (let i = 0; i < seq.items.length; ++i) {
-          let item = seq.items[i];
-          if (identity.isPair(item))
+          let item2 = seq.items[i];
+          if (identity.isPair(item2))
             continue;
-          else if (identity.isMap(item)) {
-            if (item.items.length > 1)
+          else if (identity.isMap(item2)) {
+            if (item2.items.length > 1)
               onError("Each pair must have its own sequence indicator");
-            const pair = item.items[0] || new Pair.Pair(new Scalar.Scalar(null));
-            if (item.commentBefore)
-              pair.key.commentBefore = pair.key.commentBefore ? `${item.commentBefore}
-${pair.key.commentBefore}` : item.commentBefore;
-            if (item.comment) {
+            const pair = item2.items[0] || new Pair.Pair(new Scalar.Scalar(null));
+            if (item2.commentBefore)
+              pair.key.commentBefore = pair.key.commentBefore ? `${item2.commentBefore}
+${pair.key.commentBefore}` : item2.commentBefore;
+            if (item2.comment) {
               const cn = pair.value ?? pair.key;
-              cn.comment = cn.comment ? `${item.comment}
-${cn.comment}` : item.comment;
+              cn.comment = cn.comment ? `${item2.comment}
+${cn.comment}` : item2.comment;
             }
-            item = pair;
+            item2 = pair;
           }
-          seq.items[i] = identity.isPair(item) ? item : new Pair.Pair(item);
+          seq.items[i] = identity.isPair(item2) ? item2 : new Pair.Pair(item2);
         }
       } else
         onError("Expected a sequence for this tag");
@@ -2877,9 +2877,9 @@ var require_float2 = __commonJS({
       test: /^[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*$/,
       resolve(str) {
         const node2 = new Scalar.Scalar(parseFloat(str.replace(/_/g, "")));
-        const dot = str.indexOf(".");
-        if (dot !== -1) {
-          const f = str.substring(dot + 1).replace(/_/g, "");
+        const dot2 = str.indexOf(".");
+        if (dot2 !== -1) {
+          const f = str.substring(dot2 + 1).replace(/_/g, "");
           if (f[f.length - 1] === "0")
             node2.minFractionDigits = f.length;
         }
@@ -3786,7 +3786,7 @@ var require_resolve_props = __commonJS({
       let hasNewline = false;
       let reqSpace = false;
       let tab = null;
-      let anchor = null;
+      let anchor2 = null;
       let tag = null;
       let newlineAfterProp = null;
       let comma = null;
@@ -3833,16 +3833,16 @@ var require_resolve_props = __commonJS({
               commentSep += token.source;
             atNewline = true;
             hasNewline = true;
-            if (anchor || tag)
+            if (anchor2 || tag)
               newlineAfterProp = token;
             hasSpace = true;
             break;
           case "anchor":
-            if (anchor)
+            if (anchor2)
               onError(token, "MULTIPLE_ANCHORS", "A node can have at most one anchor");
             if (token.source.endsWith(":"))
               onError(token.offset + token.source.length - 1, "BAD_ALIAS", "Anchor ending in : is ambiguous", true);
-            anchor = token;
+            anchor2 = token;
             start ?? (start = token.offset);
             atNewline = false;
             hasSpace = false;
@@ -3859,7 +3859,7 @@ var require_resolve_props = __commonJS({
             break;
           }
           case indicator:
-            if (anchor || tag)
+            if (anchor2 || tag)
               onError(token, "BAD_PROP_ORDER", `Anchors and tags must be after the ${token.source} indicator`);
             if (found)
               onError(token, "UNEXPECTED_TOKEN", `Unexpected ${token.source} in ${flow3 ?? "collection"}`);
@@ -3896,7 +3896,7 @@ var require_resolve_props = __commonJS({
         spaceBefore,
         comment,
         hasNewline,
-        anchor,
+        anchor: anchor2,
         tag,
         newlineAfterProp,
         end,
@@ -4405,8 +4405,8 @@ var require_compose_collection = __commonJS({
       const tagToken = props.tag;
       const tagName = !tagToken ? null : ctx.directives.tagName(tagToken.source, (msg) => onError(tagToken, "TAG_RESOLVE_FAILED", msg));
       if (token.type === "block-seq") {
-        const { anchor, newlineAfterProp: nl } = props;
-        const lastProp = anchor && tagToken ? anchor.offset > tagToken.offset ? anchor : tagToken : anchor ?? tagToken;
+        const { anchor: anchor2, newlineAfterProp: nl } = props;
+        const lastProp = anchor2 && tagToken ? anchor2.offset > tagToken.offset ? anchor2 : tagToken : anchor2 ?? tagToken;
         if (lastProp && (!nl || nl.offset < lastProp.offset)) {
           const message = "Missing newline after block sequence props";
           onError(lastProp, "MISSING_CHAR", message);
@@ -4972,13 +4972,13 @@ var require_compose_node = __commonJS({
     var CN = { composeNode, composeEmptyNode };
     function composeNode(ctx, token, props, onError) {
       const atKey = ctx.atKey;
-      const { spaceBefore, comment, anchor, tag } = props;
+      const { spaceBefore, comment, anchor: anchor2, tag } = props;
       let node2;
       let isSrcToken = true;
       switch (token.type) {
         case "alias":
           node2 = composeAlias(ctx, token, onError);
-          if (anchor || tag)
+          if (anchor2 || tag)
             onError(token, "ALIAS_PROPS", "An alias node must not specify any properties");
           break;
         case "scalar":
@@ -4986,16 +4986,16 @@ var require_compose_node = __commonJS({
         case "double-quoted-scalar":
         case "block-scalar":
           node2 = composeScalar.composeScalar(ctx, token, tag, onError);
-          if (anchor)
-            node2.anchor = anchor.source.substring(1);
+          if (anchor2)
+            node2.anchor = anchor2.source.substring(1);
           break;
         case "block-map":
         case "block-seq":
         case "flow-collection":
           try {
             node2 = composeCollection.composeCollection(CN, ctx, token, props, onError);
-            if (anchor)
-              node2.anchor = anchor.source.substring(1);
+            if (anchor2)
+              node2.anchor = anchor2.source.substring(1);
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             onError(token, "RESOURCE_EXHAUSTION", message);
@@ -5008,8 +5008,8 @@ var require_compose_node = __commonJS({
         }
       }
       node2 ?? (node2 = composeEmptyNode(ctx, token.offset, void 0, null, props, onError));
-      if (anchor && node2.anchor === "")
-        onError(anchor, "BAD_ALIAS", "Anchor cannot be an empty string");
+      if (anchor2 && node2.anchor === "")
+        onError(anchor2, "BAD_ALIAS", "Anchor cannot be an empty string");
       if (atKey && ctx.options.stringKeys && (!identity.isScalar(node2) || typeof node2.value !== "string" || node2.tag && node2.tag !== "tag:yaml.org,2002:str")) {
         const msg = "With stringKeys, all keys must be strings";
         onError(tag ?? token, "NON_STRING_KEY", msg);
@@ -5026,7 +5026,7 @@ var require_compose_node = __commonJS({
         node2.srcToken = token;
       return node2;
     }
-    function composeEmptyNode(ctx, offset, before, pos, { spaceBefore, comment, anchor, tag, end }, onError) {
+    function composeEmptyNode(ctx, offset, before, pos, { spaceBefore, comment, anchor: anchor2, tag, end }, onError) {
       const token = {
         type: "scalar",
         offset: utilEmptyScalarPosition.emptyScalarPosition(offset, before, pos),
@@ -5034,10 +5034,10 @@ var require_compose_node = __commonJS({
         source: ""
       };
       const node2 = composeScalar.composeScalar(ctx, token, tag, onError);
-      if (anchor) {
-        node2.anchor = anchor.source.substring(1);
+      if (anchor2) {
+        node2.anchor = anchor2.source.substring(1);
         if (node2.anchor === "")
-          onError(anchor, "BAD_ALIAS", "Anchor cannot be an empty string");
+          onError(anchor2, "BAD_ALIAS", "Anchor cannot be an empty string");
       }
       if (spaceBefore)
         node2.spaceBefore = true;
@@ -5517,14 +5517,14 @@ var require_cst_stringify = __commonJS({
         case "block-map":
         case "block-seq": {
           let res = "";
-          for (const item of token.items)
-            res += stringifyItem(item);
+          for (const item2 of token.items)
+            res += stringifyItem(item2);
           return res;
         }
         case "flow-collection": {
           let res = token.start.source;
-          for (const item of token.items)
-            res += stringifyItem(item);
+          for (const item2 of token.items)
+            res += stringifyItem(item2);
           for (const st of token.end)
             res += st.source;
           return res;
@@ -5578,15 +5578,15 @@ var require_cst_visit = __commonJS({
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
     visit.itemAtPath = (cst, path) => {
-      let item = cst;
+      let item2 = cst;
       for (const [field, index2] of path) {
-        const tok = item?.[field];
+        const tok = item2?.[field];
         if (tok && "items" in tok) {
-          item = tok.items[index2];
+          item2 = tok.items[index2];
         } else
           return void 0;
       }
-      return item;
+      return item2;
     };
     visit.parentCollection = (cst, path) => {
       const parent = visit.itemAtPath(cst, path.slice(0, -1));
@@ -5596,12 +5596,12 @@ var require_cst_visit = __commonJS({
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path, item, visitor) {
-      let ctrl = visitor(item, path);
+    function _visit(path, item2, visitor) {
+      let ctrl = visitor(item2, path);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
-        const token = item[field];
+        const token = item2[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
             const ci = _visit(Object.freeze(path.concat([[field, i]])), token.items[i], visitor);
@@ -5615,10 +5615,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path);
+            ctrl = ctrl(item2, path);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item2, path) : ctrl;
     }
     exports.visit = visit;
   }
@@ -6353,15 +6353,15 @@ var require_parser = __commonJS({
     var node_process = __require("process");
     var cst = require_cst();
     var lexer = require_lexer();
-    function includesToken(list3, type) {
-      for (let i = 0; i < list3.length; ++i)
-        if (list3[i].type === type)
+    function includesToken(list4, type) {
+      for (let i = 0; i < list4.length; ++i)
+        if (list4[i].type === type)
           return true;
       return false;
     }
-    function findNonEmptyIndex(list3) {
-      for (let i = 0; i < list3.length; ++i) {
-        switch (list3[i].type) {
+    function findNonEmptyIndex(list4) {
+      for (let i = 0; i < list4.length; ++i) {
+        switch (list4[i].type) {
           case "space":
           case "comment":
           case "newline":
@@ -7479,15 +7479,15 @@ var require_he = __commonJS({
         var useNamedReferences = options.useNamedReferences;
         var allowUnsafeSymbols = options.allowUnsafeSymbols;
         var escapeCodePoint = options.decimal ? decEscape : hexEscape;
-        var escapeBmpSymbol = function(symbol) {
-          return escapeCodePoint(symbol.charCodeAt(0));
+        var escapeBmpSymbol = function(symbol2) {
+          return escapeCodePoint(symbol2.charCodeAt(0));
         };
         if (encodeEverything) {
-          string3 = string3.replace(regexAsciiWhitelist, function(symbol) {
-            if (useNamedReferences && has(encodeMap, symbol)) {
-              return "&" + encodeMap[symbol] + ";";
+          string3 = string3.replace(regexAsciiWhitelist, function(symbol2) {
+            if (useNamedReferences && has(encodeMap, symbol2)) {
+              return "&" + encodeMap[symbol2] + ";";
             }
-            return escapeBmpSymbol(symbol);
+            return escapeBmpSymbol(symbol2);
           });
           if (useNamedReferences) {
             string3 = string3.replace(/&gt;\u20D2/g, "&nvgt;").replace(/&lt;\u20D2/g, "&nvlt;").replace(/&#x66;&#x6A;/g, "&fjlig;");
@@ -8295,11 +8295,11 @@ var require_lib2 = __commonJS({
           this.lastNode = null;
         };
         DomHandler2.prototype.oncdatastart = function() {
-          var text4 = new node_js_1.Text("");
-          var node2 = new node_js_1.CDATA([text4]);
+          var text6 = new node_js_1.Text("");
+          var node2 = new node_js_1.CDATA([text6]);
           this.addNode(node2);
-          text4.parent = node2;
-          this.lastNode = text4;
+          text6.parent = node2;
+          this.lastNode = text6;
         };
         DomHandler2.prototype.oncdataend = function() {
           this.lastNode = null;
@@ -9926,9 +9926,9 @@ var require_feeds = __commonJS({
       var childs = feedRoot.children;
       var feed = {
         type: "atom",
-        items: (0, legacy_js_1.getElementsByTagName)("entry", childs).map(function(item) {
+        items: (0, legacy_js_1.getElementsByTagName)("entry", childs).map(function(item2) {
           var _a2;
-          var children = item.children;
+          var children = item2.children;
           var entry = { media: getMediaElements(children) };
           addConditionally(entry, "id", "id", children);
           addConditionally(entry, "title", "title", children);
@@ -9967,8 +9967,8 @@ var require_feeds = __commonJS({
       var feed = {
         type: feedRoot.name.substr(0, 3),
         id: "",
-        items: (0, legacy_js_1.getElementsByTagName)("item", feedRoot.children).map(function(item) {
-          var children = item.children;
+        items: (0, legacy_js_1.getElementsByTagName)("item", feedRoot.children).map(function(item2) {
+          var children = item2.children;
           var entry = { media: getMediaElements(children) };
           addConditionally(entry, "id", "guid", children);
           addConditionally(entry, "title", "title", children);
@@ -11123,15 +11123,15 @@ var require_filters = __commonJS({
       };
     }
     exports.filters = {
-      contains: function(next, text4, _a) {
+      contains: function(next, text6, _a) {
         var adapter = _a.adapter;
         return function contains(elem) {
-          return next(elem) && adapter.getText(elem).includes(text4);
+          return next(elem) && adapter.getText(elem).includes(text6);
         };
       },
-      icontains: function(next, text4, _a) {
+      icontains: function(next, text6, _a) {
         var adapter = _a.adapter;
-        var itext = text4.toLowerCase();
+        var itext = text6.toLowerCase();
         return function icontains(elem) {
           return next(elem) && adapter.getText(elem).toLowerCase().includes(itext);
         };
@@ -12122,8 +12122,8 @@ var require_text = __commonJS({
       /**
        * Set rawText and invalidate trimmed caches
        */
-      set rawText(text4) {
-        this._rawText = text4;
+      set rawText(text6) {
+        this._rawText = text6;
         this._trimmedRawText = void 0;
         this._trimmedText = void 0;
       }
@@ -12164,15 +12164,15 @@ var require_text = __commonJS({
       }
     };
     exports.default = TextNode;
-    function trimText(text4) {
+    function trimText(text6) {
       let i = 0;
       let startPos;
       let endPos;
-      while (i >= 0 && i < text4.length) {
-        if (/\S/.test(text4[i])) {
+      while (i >= 0 && i < text6.length) {
+        if (/\S/.test(text6[i])) {
           if (startPos === void 0) {
             startPos = i;
-            i = text4.length;
+            i = text6.length;
           } else {
             endPos = i;
             i = void 0;
@@ -12186,10 +12186,10 @@ var require_text = __commonJS({
       if (startPos === void 0)
         startPos = 0;
       if (endPos === void 0)
-        endPos = text4.length - 1;
-      const hasLeadingSpace = startPos > 0 && /[^\S\r\n]/.test(text4[startPos - 1]);
-      const hasTrailingSpace = endPos < text4.length - 1 && /[^\S\r\n]/.test(text4[endPos + 1]);
-      return (hasLeadingSpace ? " " : "") + text4.slice(startPos, endPos + 1) + (hasTrailingSpace ? " " : "");
+        endPos = text6.length - 1;
+      const hasLeadingSpace = startPos > 0 && /[^\S\r\n]/.test(text6[startPos - 1]);
+      const hasTrailingSpace = endPos < text6.length - 1 && /[^\S\r\n]/.test(text6[endPos + 1]);
+      return (hasLeadingSpace ? " " : "") + text6.slice(startPos, endPos + 1) + (hasTrailingSpace ? " " : "");
     }
   }
 });
@@ -12424,12 +12424,12 @@ var require_html = __commonJS({
             if (node2.isWhitespace) {
               currentBlock.prependWhitespace = true;
             } else {
-              let text4 = node2.trimmedText;
+              let text6 = node2.trimmedText;
               if (currentBlock.prependWhitespace) {
-                text4 = ` ${text4}`;
+                text6 = ` ${text6}`;
                 currentBlock.prependWhitespace = false;
               }
-              currentBlock.push(text4);
+              currentBlock.push(text6);
             }
           }
         }
@@ -13093,8 +13093,8 @@ var require_html = __commonJS({
         const tagEndPos = kMarkupPattern.lastIndex;
         if (lastTextPos > -1) {
           if (lastTextPos + matchLength < tagEndPos) {
-            const text4 = data.substring(lastTextPos, tagStartPos);
-            currentParent.appendChild(new text_1.default(text4, currentParent, createRange(lastTextPos, tagStartPos)));
+            const text6 = data.substring(lastTextPos, tagStartPos);
+            currentParent.appendChild(new text_1.default(text6, currentParent, createRange(lastTextPos, tagStartPos)));
           }
         }
         lastTextPos = kMarkupPattern.lastIndex;
@@ -13102,8 +13102,8 @@ var require_html = __commonJS({
           continue;
         if (matchText[1] === "!") {
           if (options.comment) {
-            const text4 = data.substring(tagStartPos + 4, tagEndPos - 3);
-            currentParent.appendChild(new comment_1.default(text4, currentParent, createRange(tagStartPos, tagEndPos)));
+            const text6 = data.substring(tagStartPos + 4, tagEndPos - 3);
+            currentParent.appendChild(new comment_1.default(text6, currentParent, createRange(tagStartPos, tagEndPos)));
           }
           continue;
         }
@@ -13142,9 +13142,9 @@ var require_html = __commonJS({
             const closeIndex = lowerCaseTagName ? data.toLocaleLowerCase().indexOf(closeMarkup, kMarkupPattern.lastIndex) : data.indexOf(closeMarkup, kMarkupPattern.lastIndex);
             const textEndPos = closeIndex === -1 ? dataEndPos : closeIndex;
             if (element_should_be_ignore(tagName)) {
-              const text4 = data.substring(tagEndPos2, textEndPos);
-              if (text4.length > 0 && /\S/.test(text4)) {
-                currentParent.appendChild(new text_1.default(text4, currentParent, createRange(tagEndPos2, textEndPos)));
+              const text6 = data.substring(tagEndPos2, textEndPos);
+              if (text6.length > 0 && /\S/.test(text6)) {
+                currentParent.appendChild(new text_1.default(text6, currentParent, createRange(tagEndPos2, textEndPos)));
               }
             }
             if (closeIndex === -1) {
@@ -13402,11 +13402,11 @@ var require_UIEvent = __commonJS({
     }
     UIEvent.prototype = Object.create(Event.prototype, {
       constructor: { value: UIEvent, writable: true, configurable: true },
-      initUIEvent: { value: function(type, bubbles, cancelable, view, detail) {
+      initUIEvent: { value: function(type, bubbles, cancelable, view, detail4) {
         this.initEvent(type, bubbles, cancelable);
         if (this._dispatching) return;
         this.view = view;
-        this.detail = detail;
+        this.detail = detail4;
       } }
     });
     if (Object.setPrototypeOf) {
@@ -13452,11 +13452,11 @@ var require_MouseEvent = __commonJS({
     }
     MouseEvent.prototype = Object.create(UIEvent.prototype, {
       constructor: { value: MouseEvent, writable: true, configurable: true },
-      initMouseEvent: { value: function(type, bubbles, cancelable, view, detail, screenX, screenY, clientX, clientY, ctrlKey, altKey, shiftKey, metaKey, button, relatedTarget) {
+      initMouseEvent: { value: function(type, bubbles, cancelable, view, detail4, screenX, screenY, clientX, clientY, ctrlKey, altKey, shiftKey, metaKey, button, relatedTarget) {
         this.initEvent(type, bubbles, cancelable);
         if (this._dispatching) return;
         this.view = view;
-        this.detail = detail;
+        this.detail = detail4;
         this.screenX = screenX;
         this.screenY = screenY;
         this.clientX = clientX;
@@ -13792,28 +13792,28 @@ var require_EventTarget = __commonJS({
         if (capture === void 0) capture = false;
         if (!this._listeners) this._listeners = /* @__PURE__ */ Object.create(null);
         if (!this._listeners[type]) this._listeners[type] = [];
-        var list3 = this._listeners[type];
-        for (var i = 0, n = list3.length; i < n; i++) {
-          var l = list3[i];
+        var list4 = this._listeners[type];
+        for (var i = 0, n = list4.length; i < n; i++) {
+          var l = list4[i];
           if (l.listener === listener && l.capture === capture)
             return;
         }
         var obj = { listener, capture };
         if (typeof listener === "function") obj.f = listener;
-        list3.push(obj);
+        list4.push(obj);
       },
       removeEventListener: function removeEventListener(type, listener, capture) {
         if (capture === void 0) capture = false;
         if (this._listeners) {
-          var list3 = this._listeners[type];
-          if (list3) {
-            for (var i = 0, n = list3.length; i < n; i++) {
-              var l = list3[i];
+          var list4 = this._listeners[type];
+          if (list4) {
+            for (var i = 0, n = list4.length; i < n; i++) {
+              var l = list4[i];
               if (l.listener === listener && l.capture === capture) {
-                if (list3.length === 1) {
+                if (list4.length === 1) {
                   this._listeners[type] = void 0;
                 } else {
-                  list3.splice(i, 1);
+                  list4.splice(i, 1);
                 }
                 return;
               }
@@ -13872,12 +13872,12 @@ var require_EventTarget = __commonJS({
                 break;
             }
           }
-          var list3 = target._listeners && target._listeners[type];
-          if (!list3) return;
-          list3 = list3.slice();
-          for (var i2 = 0, n2 = list3.length; i2 < n2; i2++) {
+          var list4 = target._listeners && target._listeners[type];
+          if (!list4) return;
+          list4 = list4.slice();
+          for (var i2 = 0, n2 = list4.length; i2 < n2; i2++) {
             if (event2._immediatePropagationStopped) return;
-            var l = list3[i2];
+            var l = list4[i2];
             if (phase === Event.CAPTURING_PHASE && !l.capture || phase === Event.BUBBLING_PHASE && l.capture)
               continue;
             if (l.f) {
@@ -14284,12 +14284,12 @@ var require_NodeList_es6 = __commonJS({
 var require_NodeList_es5 = __commonJS({
   "node_modules/@mixmark-io/domino/lib/NodeList.es5.js"(exports, module) {
     "use strict";
-    function item(i) {
+    function item2(i) {
       return this[i] || null;
     }
     function NodeList(a) {
       if (!a) a = [];
-      a.item = item;
+      a.item = item2;
       return a;
     }
     module.exports = NodeList;
@@ -14400,37 +14400,37 @@ var require_DOMTokenList = __commonJS({
         return this._length;
       } },
       item: { value: function(index2) {
-        var list3 = getList(this);
-        if (index2 < 0 || index2 >= list3.length) {
+        var list4 = getList(this);
+        if (index2 < 0 || index2 >= list4.length) {
           return null;
         }
-        return list3[index2];
+        return list4[index2];
       } },
       contains: { value: function(token) {
         token = String(token);
-        var list3 = getList(this);
-        return list3.indexOf(token) > -1;
+        var list4 = getList(this);
+        return list4.indexOf(token) > -1;
       } },
       add: { value: function() {
-        var list3 = getList(this);
+        var list4 = getList(this);
         for (var i = 0, len = arguments.length; i < len; i++) {
           var token = handleErrors(arguments[i]);
-          if (list3.indexOf(token) < 0) {
-            list3.push(token);
+          if (list4.indexOf(token) < 0) {
+            list4.push(token);
           }
         }
-        this._update(list3);
+        this._update(list4);
       } },
       remove: { value: function() {
-        var list3 = getList(this);
+        var list4 = getList(this);
         for (var i = 0, len = arguments.length; i < len; i++) {
           var token = handleErrors(arguments[i]);
-          var index2 = list3.indexOf(token);
+          var index2 = list4.indexOf(token);
           if (index2 > -1) {
-            list3.splice(index2, 1);
+            list4.splice(index2, 1);
           }
         }
-        this._update(list3);
+        this._update(list4);
       } },
       toggle: { value: function toggle(token, force) {
         token = handleErrors(token);
@@ -14454,23 +14454,23 @@ var require_DOMTokenList = __commonJS({
         }
         token = handleErrors(token);
         newToken = handleErrors(newToken);
-        var list3 = getList(this);
-        var idx = list3.indexOf(token);
+        var list4 = getList(this);
+        var idx = list4.indexOf(token);
         if (idx < 0) {
           return false;
         }
-        var idx2 = list3.indexOf(newToken);
+        var idx2 = list4.indexOf(newToken);
         if (idx2 < 0) {
-          list3[idx] = newToken;
+          list4[idx] = newToken;
         } else {
           if (idx < idx2) {
-            list3[idx] = newToken;
-            list3.splice(idx2, 1);
+            list4[idx] = newToken;
+            list4.splice(idx2, 1);
           } else {
-            list3.splice(idx, 1);
+            list4.splice(idx, 1);
           }
         }
-        this._update(list3);
+        this._update(list4);
         return true;
       } },
       toString: { value: function() {
@@ -14486,22 +14486,22 @@ var require_DOMTokenList = __commonJS({
         }
       },
       // Called when the setter is called from outside this interface.
-      _update: { value: function(list3) {
-        if (list3) {
-          fixIndex(this, list3);
-          this._setString(list3.join(" ").trim());
+      _update: { value: function(list4) {
+        if (list4) {
+          fixIndex(this, list4);
+          this._setString(list4.join(" ").trim());
         } else {
           fixIndex(this, getList(this));
         }
         this._lastStringValue = this._getString();
       } }
     });
-    function fixIndex(clist, list3) {
+    function fixIndex(clist, list4) {
       var oldLength = clist._length;
       var i;
-      clist._length = list3.length;
-      for (i = 0; i < list3.length; i++) {
-        clist[i] = list3[i];
+      clist._length = list4.length;
+      for (i = 0; i < list4.length; i++) {
+        clist[i] = list4[i];
       }
       for (; i < oldLength; i++) {
         clist[i] = void 0;
@@ -14636,10 +14636,10 @@ var require_select = __commonJS({
       if (Array.prototype.indexOf) {
         return Array.prototype.indexOf;
       }
-      return function(obj, item) {
+      return function(obj, item2) {
         var i = this.length;
         while (i--) {
-          if (this[i] === item) return i;
+          if (this[i] === item2) return i;
         }
         return -1;
       };
@@ -14945,8 +14945,8 @@ var require_select = __commonJS({
       // Non-standard, for compatibility purposes.
       ":contains": function(param) {
         return function(el) {
-          var text4 = el.innerText || el.textContent || el.value || "";
-          return text4.indexOf(param) !== -1;
+          var text6 = el.innerText || el.textContent || el.value || "";
+          return text6.indexOf(param) !== -1;
         };
       },
       ":has": function(param) {
@@ -15721,9 +15721,9 @@ var require_Element = __commonJS({
         position2 = utils.toASCIILowerCase(String(position2));
         this._insertAdjacent(position2, textNode);
       } },
-      insertAdjacentHTML: { value: function insertAdjacentHTML(position2, text4) {
+      insertAdjacentHTML: { value: function insertAdjacentHTML(position2, text6) {
         position2 = utils.toASCIILowerCase(String(position2));
-        text4 = String(text4);
+        text6 = String(text6);
         var context;
         switch (position2) {
           case "beforebegin":
@@ -15747,7 +15747,7 @@ var require_Element = __commonJS({
           this.ownerDocument._address,
           context
         );
-        parser.parse(text4, true);
+        parser.parse(text6, true);
         this._insertAdjacent(position2, parser._asDocumentFragment());
       } },
       children: { get: function() {
@@ -16536,7 +16536,7 @@ var require_Element = __commonJS({
         this.updateCache();
         return this.childrenByNumber.length;
       } },
-      item: { value: function item(n) {
+      item: { value: function item2(n) {
         this.updateCache();
         return this.childrenByNumber[n] || null;
       } },
@@ -17289,9 +17289,9 @@ var require_CSSStyleDeclaration = __commonJS({
       // Note that the styles don't get parsed until they're actually needed
       _parsed: { get: function() {
         if (!this._parsedStyles || this.cssText !== this._lastParsedText) {
-          var text4 = this.cssText;
-          this._parsedStyles = parseStyles(text4);
-          this._lastParsedText = text4;
+          var text6 = this.cssText;
+          this._parsedStyles = parseStyles(text6);
+          this._lastParsedText = text6;
           delete this._names;
         }
         return this._parsedStyles;
@@ -19723,8 +19723,8 @@ var require_NodeUtils = __commonJS({
         (m) => "&lt;" + m.slice(1)
       );
     }
-    function escapeRegExp2(text4) {
-      return text4.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    function escapeRegExp2(text6) {
+      return text6.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     }
     function escapeMatchingClosingTags(rawText, parentTag, ancestorTags) {
       let result = escapeMatchingClosingTag(rawText, parentTag);
@@ -21811,10 +21811,10 @@ var require_Document2 = __commonJS({
             });
             if (name === "customevent" && typeof e.initCustomEvent !== "function") {
               Object.defineProperty(e, "initCustomEvent", {
-                value: function initCustomEvent(type, bubbles, cancelable, detail) {
+                value: function initCustomEvent(type, bubbles, cancelable, detail4) {
                   this.initEvent(type, bubbles, cancelable);
                   Object.defineProperty(this, "detail", {
-                    value: detail,
+                    value: detail4,
                     configurable: true,
                     enumerable: true,
                     writable: true
@@ -31345,15 +31345,15 @@ var require_turndown_cjs = __commonJS({
       var node2 = next(prev, element, isPre);
       while (node2 !== element) {
         if (node2.nodeType === 3 || node2.nodeType === 4) {
-          var text4 = node2.data.replace(/[ \r\n\t]+/g, " ");
-          if ((!prevText || / $/.test(prevText.data)) && !keepLeadingWs && text4[0] === " ") {
-            text4 = text4.substr(1);
+          var text6 = node2.data.replace(/[ \r\n\t]+/g, " ");
+          if ((!prevText || / $/.test(prevText.data)) && !keepLeadingWs && text6[0] === " ") {
+            text6 = text6.substr(1);
           }
-          if (!text4) {
+          if (!text6) {
             node2 = remove(node2);
             continue;
           }
-          node2.data = text4;
+          node2.data = text6;
           prevText = node2;
         } else if (node2.nodeType === 1) {
           if (isBlock2(node2) || node2.nodeName === "BR") {
@@ -31699,7 +31699,7 @@ var require_turndown_plugin_gfm_cjs = __commonJS({
     rules.tableCell = {
       filter: ["th", "td"],
       replacement: function(content3, node2) {
-        return cell3(content3, node2);
+        return cell2(content3, node2);
       }
     };
     rules.tableRow = {
@@ -31712,7 +31712,7 @@ var require_turndown_plugin_gfm_cjs = __commonJS({
             var border = "---";
             var align = (node2.childNodes[i].getAttribute("align") || "").toLowerCase();
             if (align) border = alignMap[align] || border;
-            borderCells += cell3(border, node2.childNodes[i]);
+            borderCells += cell2(border, node2.childNodes[i]);
           }
         }
         return "\n" + content3 + (borderCells ? "\n" + borderCells : "");
@@ -31745,7 +31745,7 @@ var require_turndown_plugin_gfm_cjs = __commonJS({
       var previousSibling = element.previousSibling;
       return element.nodeName === "TBODY" && (!previousSibling || previousSibling.nodeName === "THEAD" && /^\s*$/i.test(previousSibling.textContent));
     }
-    function cell3(content3, node2) {
+    function cell2(content3, node2) {
       var index2 = indexOf.call(node2.parentNode.childNodes, node2);
       var prefix = " ";
       if (index2 === 0) prefix = "| ";
@@ -33566,30 +33566,6 @@ import { appendFile } from "node:fs/promises";
 // src/inputs.ts
 import { BlockList, isIP } from "node:net";
 
-// src/render/markdown.ts
-var ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
-var MESSAGE_CAP = 1e3;
-function shorten(text4) {
-  if (text4.length <= MESSAGE_CAP) return text4;
-  return `${text4.slice(0, MESSAGE_CAP).replace(/[\uD800-\uDBFF]$/, "")}\u2026`;
-}
-function inline(text4) {
-  return text4.replace(/\s+/g, " ").replace(/[\\[\]]/g, "\\$&").replace(/[&<>]/g, (found) => ENTITIES[found]);
-}
-function cell(text4) {
-  return inline(text4).replaceAll("|", "\\|");
-}
-function webUrl(url) {
-  const parsed = URL.parse(url);
-  if (parsed?.protocol !== "https:" && parsed?.protocol !== "http:") return null;
-  return parsed.href.replaceAll("##[", "##%5B").replace(/[|()]/g, (found) => `%${found.charCodeAt(0).toString(16).toUpperCase()}`);
-}
-function link(text4, url) {
-  const href = webUrl(url);
-  if (href === null) return inline(text4);
-  return `[${cell(text4)}](${href})`;
-}
-
 // src/adapters/shared.ts
 var RANK = { skip: 0, error: 1, pass: 2, warn: 3, fail: 4 };
 function isProblem(status) {
@@ -33601,9 +33577,6 @@ function isObject(value) {
 function text(value) {
   return typeof value === "string" ? value : "";
 }
-function cell2(value) {
-  return cell(shorten(text(value)));
-}
 function points(value) {
   return typeof value === "number" ? String(value) : "\u2013";
 }
@@ -33612,12 +33585,30 @@ function points(value) {
 var rules_default = {
   version: 1,
   categories: ["discovery", "access", "content", "interfaces", "trust"],
+  jobs: [
+    { id: "crawler-access", title: "Let crawlers and agents in" },
+    { id: "server-responses", title: "Correct the server responses and headers" },
+    { id: "crawler-policy", title: "State the crawler and content policy" },
+    { id: "llms-txt", title: "Publish a complete llms.txt" },
+    { id: "markdown-output", title: "Repair the markdown output" },
+    { id: "page-weight", title: "Make pages easy to read in one fetch" },
+    { id: "page-templates", title: "Fix the page templates" },
+    { id: "structured-data", title: "Correct the structured data" },
+    { id: "site-pages", title: "Add the pages agents look for" },
+    { id: "sign-in", title: "Publish the sign-in metadata" },
+    { id: "discovery-files", title: "Publish the agent discovery files" },
+    { id: "mcp-server", title: "Finish the MCP server" },
+    { id: "api", title: "Describe the API" },
+    { id: "webmcp", title: "Offer page actions through WebMCP" },
+    { id: "payments", title: "Support agent payments" }
+  ],
   rules: [
     {
       id: "robots-txt",
       title: "robots.txt is served",
       description: "The site publishes a valid robots.txt file at its root that tells crawlers and agents what they may fetch.",
       category: "discovery",
+      job: "crawler-policy",
       severity: "medium",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc9309"],
@@ -33631,6 +33622,7 @@ var rules_default = {
       title: "An XML sitemap is published",
       description: "Crawlers can find a well-formed XML sitemap that lists the pages of the site.",
       category: "discovery",
+      job: "site-pages",
       severity: "medium",
       scope: "site",
       references: ["https://www.sitemaps.org/protocol.html"],
@@ -33644,6 +33636,7 @@ var rules_default = {
       title: "llms.txt is published",
       description: "The site offers an llms.txt file that points agents to its most useful content.",
       category: "discovery",
+      job: "llms-txt",
       severity: "medium",
       scope: "site",
       references: ["https://llmstxt.org/"],
@@ -33657,6 +33650,7 @@ var rules_default = {
       title: "llms.txt is laid out so a parser can read it",
       description: "The file has one title, a short summary, and lists of links grouped under headings, as llmstxt.org describes.",
       category: "discovery",
+      job: "llms-txt",
       severity: "medium",
       scope: "site",
       references: ["https://llmstxt.org/", "https://agentdocsspec.com/spec/web/"],
@@ -33669,6 +33663,7 @@ var rules_default = {
       title: "Links in llms.txt work",
       description: "Every link in llms.txt leads to a page that exists.",
       category: "discovery",
+      job: "llms-txt",
       severity: "medium",
       scope: "site",
       references: ["https://llmstxt.org/", "https://agentdocsspec.com/spec/web/"],
@@ -33681,6 +33676,7 @@ var rules_default = {
       title: "llms.txt is short enough to read whole",
       description: "The llms.txt file is small enough that an agent gets all of it in a single read.",
       category: "discovery",
+      job: "llms-txt",
       severity: "medium",
       scope: "site",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -33693,6 +33689,7 @@ var rules_default = {
       title: "llms.txt leads to markdown, not HTML",
       description: "An agent that opens an entry in llms.txt gets the markdown version of that page.",
       category: "discovery",
+      job: "llms-txt",
       severity: "medium",
       scope: "site",
       references: ["https://llmstxt.org/", "https://agentdocsspec.com/spec/web/"],
@@ -33705,6 +33702,7 @@ var rules_default = {
       title: "llms.txt covers the site",
       description: "The pages in the sitemap can also be found through llms.txt.",
       category: "discovery",
+      job: "llms-txt",
       severity: "medium",
       scope: "site",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -33717,6 +33715,7 @@ var rules_default = {
       title: "HTML pages point to llms.txt",
       description: "Each HTML page mentions llms.txt near its start, so an agent that lands on the page learns the index exists.",
       category: "discovery",
+      job: "llms-txt",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -33729,6 +33728,7 @@ var rules_default = {
       title: "Markdown pages point to llms.txt",
       description: "Each markdown page mentions llms.txt near its start, so an agent that reads only markdown learns the index exists.",
       category: "discovery",
+      job: "llms-txt",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -33741,6 +33741,7 @@ var rules_default = {
       title: "Responses carry Link headers for agents",
       description: "Page responses use the HTTP Link header to name related machine-readable resources, such as an API catalog.",
       category: "discovery",
+      job: "server-responses",
       severity: "medium",
       scope: "page",
       references: ["https://www.rfc-editor.org/rfc/rfc8288", "https://www.rfc-editor.org/rfc/rfc9727"],
@@ -33754,6 +33755,7 @@ var rules_default = {
       title: "An API catalog is published",
       description: "A site with APIs lists them in a linkset at /.well-known/api-catalog.",
       category: "discovery",
+      job: "discovery-files",
       severity: "medium",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc9727"],
@@ -33767,6 +33769,7 @@ var rules_default = {
       title: "The home page links to developer documentation",
       description: "Someone who starts at the front page can reach the developer documentation through a visible link.",
       category: "discovery",
+      job: "site-pages",
       severity: "medium",
       scope: "site",
       references: [],
@@ -33779,6 +33782,7 @@ var rules_default = {
       title: "Pricing has its own page",
       description: "A site that sells something states its prices as text on a page of its own.",
       category: "discovery",
+      job: "site-pages",
       severity: "medium",
       scope: "site",
       references: [],
@@ -33791,6 +33795,7 @@ var rules_default = {
       title: "An AI catalog is published",
       description: "The site lists its agent resources, such as MCP servers and skills, in /.well-known/ai-catalog.json and links to that file.",
       category: "discovery",
+      job: "discovery-files",
       severity: "low",
       scope: "site",
       references: [
@@ -33807,6 +33812,7 @@ var rules_default = {
       title: "Agent Skills are listed in an index",
       description: "The site lists the skills it offers to agents in /.well-known/agent-skills/index.json.",
       category: "discovery",
+      job: "discovery-files",
       severity: "low",
       scope: "site",
       references: [
@@ -33823,6 +33829,7 @@ var rules_default = {
       title: "DNS records announce agent endpoints",
       description: "The domain has records under _agents that tell a DNS client where its agent services are.",
       category: "discovery",
+      job: "discovery-files",
       severity: "low",
       scope: "site",
       references: [
@@ -33839,6 +33846,7 @@ var rules_default = {
       title: "The site uses HTTPS",
       description: "Traffic is encrypted, and ordinary clients accept its certificate without a warning.",
       category: "access",
+      job: "server-responses",
       severity: "high",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc9110"],
@@ -33851,6 +33859,7 @@ var rules_default = {
       title: "Bots get a normal response",
       description: "A request that identifies itself as a bot receives the page, not a refusal or a challenge.",
       category: "access",
+      job: "crawler-access",
       severity: "high",
       scope: "site",
       references: [],
@@ -33863,6 +33872,7 @@ var rules_default = {
       title: "robots.txt allows AI crawlers",
       description: "AI search crawlers and agents that act for a user may fetch public pages, so no robots.txt rule shuts them out of the whole site.",
       category: "access",
+      job: "crawler-access",
       severity: "high",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc9309"],
@@ -33875,6 +33885,7 @@ var rules_default = {
       title: "Pages open without signing in",
       description: "Public content can be read without an account or a login step.",
       category: "access",
+      job: "crawler-access",
       severity: "high",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -33887,6 +33898,7 @@ var rules_default = {
       title: "Gated content has another way in",
       description: "When pages need a login, agents have a public route to the same content, such as markdown files.",
       category: "access",
+      job: "crawler-access",
       severity: "high",
       scope: "site",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -33899,6 +33911,7 @@ var rules_default = {
       title: "Repeated requests are not blocked",
       description: "An agent that reads many pages in a row is not challenged, stalled or cut off by bot protection.",
       category: "access",
+      job: "crawler-access",
       severity: "high",
       scope: "site",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -33911,6 +33924,7 @@ var rules_default = {
       title: "Pages allow indexing and snippets",
       description: "Public pages carry no robots directive, in the markup or in an X-Robots-Tag header, that hides them from search or bars quoting them.",
       category: "access",
+      job: "crawler-access",
       severity: "medium",
       scope: "site",
       references: ["https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"],
@@ -33923,6 +33937,7 @@ var rules_default = {
       title: "Missing pages return an error status",
       description: "An address with nothing behind it answers with status 404 or 410 instead of a success status.",
       category: "access",
+      job: "server-responses",
       severity: "medium",
       scope: "page",
       references: ["https://www.rfc-editor.org/rfc/rfc9110"],
@@ -33936,6 +33951,7 @@ var rules_default = {
       title: "A moved page answers with a simple redirect",
       description: "When an address changes, the server says so itself with a 3xx status and a new location under the same hostname, so no script has to run.",
       category: "access",
+      job: "server-responses",
       severity: "medium",
       scope: "page",
       references: ["https://www.rfc-editor.org/rfc/rfc9110", "https://agentdocsspec.com/spec/web/"],
@@ -33948,6 +33964,7 @@ var rules_default = {
       title: "Cache headers let updates through",
       description: "Pages and llms.txt send caching headers that let a changed file reach agents soon after it is published.",
       category: "access",
+      job: "server-responses",
       severity: "medium",
       scope: "page",
       references: ["https://www.rfc-editor.org/rfc/rfc9111", "https://agentdocsspec.com/spec/web/"],
@@ -33960,6 +33977,7 @@ var rules_default = {
       title: "robots.txt names AI crawlers",
       description: "The robots.txt file has rules written for specific AI crawlers, so the policy for them is explicit.",
       category: "access",
+      job: "crawler-policy",
       severity: "medium",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc9309"],
@@ -33972,6 +33990,7 @@ var rules_default = {
       title: "Content does not depend on scripts",
       description: "The main text of a page is already in the HTML the server sends, so a client that runs no JavaScript can read it.",
       category: "content",
+      job: "page-weight",
       severity: "high",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -33985,6 +34004,7 @@ var rules_default = {
       title: "Pages are served as markdown on request",
       description: "A request that asks for text/markdown in its Accept header gets the page as markdown.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://www.rfc-editor.org/rfc/rfc9110"],
@@ -33999,6 +34019,7 @@ var rules_default = {
       title: "Pages have a markdown address",
       description: "Each page has a markdown version at an address of its own that an agent can derive from the page address.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://llmstxt.org/", "https://agentdocsspec.com/spec/web/"],
@@ -34011,6 +34032,7 @@ var rules_default = {
       title: "Markdown and HTML say the same thing",
       description: "The markdown version of a page contains the same substantive content as the HTML version.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34023,6 +34045,7 @@ var rules_default = {
       title: "Markdown arrives in one piece",
       description: "One request returns the full markdown page, or the response links clearly to the parts that follow.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34035,6 +34058,7 @@ var rules_default = {
       title: "Markdown pages are a readable size",
       description: "A markdown page is short enough that an agent does not cut it off.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34047,6 +34071,7 @@ var rules_default = {
       title: "HTML pages hold a readable amount of text",
       description: "The words left on a page after its HTML markup is removed are few enough that an agent does not cut them off.",
       category: "content",
+      job: "page-weight",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34059,6 +34084,7 @@ var rules_default = {
       title: "HTML pages are small to download",
       description: "The HTML document itself, before any conversion, stays within a modest number of bytes.",
       category: "content",
+      job: "page-weight",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34071,6 +34097,7 @@ var rules_default = {
       title: "Content starts near the top",
       description: "The real content of a page comes early in the response, ahead of long menus, styles and scripts.",
       category: "content",
+      job: "page-weight",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34083,6 +34110,7 @@ var rules_default = {
       title: "Bulk data does not swamp a page",
       description: "Large generated tables and data blobs do not make up most of an oversized page.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34095,6 +34123,7 @@ var rules_default = {
       title: "Tabbed content stays small when expanded",
       description: "A page with tabs or accordions is still a readable size when every panel is written out in full.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34107,6 +34136,7 @@ var rules_default = {
       title: "Headings inside tabs name their variant",
       description: "A heading in a tab panel says which variant it belongs to, so it makes sense once the tabs are gone.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "site",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34119,6 +34149,7 @@ var rules_default = {
       title: "Links in markdown are absolute",
       description: "Markdown pages use full addresses that work, so a link survives when the text is read away from its source.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://agentdocsspec.com/spec/web/"],
@@ -34131,6 +34162,7 @@ var rules_default = {
       title: "Code fences in markdown are closed",
       description: "Every code block opened in a markdown page is also closed, so later text is not read as code.",
       category: "content",
+      job: "markdown-output",
       severity: "medium",
       scope: "page",
       references: ["https://spec.commonmark.org/", "https://agentdocsspec.com/spec/web/"],
@@ -34143,6 +34175,7 @@ var rules_default = {
       title: "Pages have a descriptive title",
       description: "The title element says what the page is about.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html"],
@@ -34155,6 +34188,7 @@ var rules_default = {
       title: "Headings follow a clear order",
       description: "Headings form an outline that goes down one level at a time.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html"],
@@ -34167,6 +34201,7 @@ var rules_default = {
       title: "Page regions use semantic elements",
       description: "Elements such as main and nav, or matching ARIA roles, mark the parts of the page.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: [
@@ -34182,6 +34217,7 @@ var rules_default = {
       title: "The page language is declared",
       description: "The root element declares, with a valid code, which language the page is written in.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html"],
@@ -34194,6 +34230,7 @@ var rules_default = {
       title: "Images have a text alternative",
       description: "Every image carries alternative text, or an empty alt attribute when it is only decoration.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html"],
@@ -34206,6 +34243,7 @@ var rules_default = {
       title: "Link text says where the link goes",
       description: "The text of a link makes its destination clear without the words around it.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html"],
@@ -34218,6 +34256,7 @@ var rules_default = {
       title: "aria-hidden does not hide live controls",
       description: "The aria-hidden attribute is not set on the body or around elements that can take focus.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/TR/wai-aria-1.2/"],
@@ -34230,6 +34269,7 @@ var rules_default = {
       title: "Structured data is valid",
       description: "Each JSON-LD block parses and has the properties its type needs.",
       category: "content",
+      job: "structured-data",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/TR/json-ld11/", "https://schema.org/"],
@@ -34242,6 +34282,7 @@ var rules_default = {
       title: "Structured data describes the main content",
       description: "A page about an article, product or service describes it with the schema.org type that fits.",
       category: "content",
+      job: "structured-data",
       severity: "medium",
       scope: "site",
       references: ["https://schema.org/"],
@@ -34254,6 +34295,7 @@ var rules_default = {
       title: "Structured data entities refer to each other",
       description: "Entities in JSON-LD have an @id, and other entities use it to point to them.",
       category: "content",
+      job: "structured-data",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/TR/json-ld11/"],
@@ -34266,6 +34308,7 @@ var rules_default = {
       title: "Visible FAQs have FAQPage markup",
       description: "A page that shows questions and answers also describes them as a schema.org FAQPage.",
       category: "content",
+      job: "structured-data",
       severity: "medium",
       scope: "site",
       references: ["https://schema.org/FAQPage"],
@@ -34278,6 +34321,7 @@ var rules_default = {
       title: "Editorial pages state their dates",
       description: "An editorial page gives its publication or modification date in a form a machine can read.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://schema.org/dateModified"],
@@ -34290,6 +34334,7 @@ var rules_default = {
       title: "Documentation pages are structured text",
       description: "Developer documentation arrives as server-rendered text with headings and code blocks that name their language.",
       category: "content",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: [],
@@ -34302,6 +34347,7 @@ var rules_default = {
       title: "Agents can do tasks through an interface",
       description: "A site that expects agents to act lets them do its main tasks through MCP or a command-line tool.",
       category: "interfaces",
+      job: "mcp-server",
       severity: "medium",
       scope: "site",
       references: [],
@@ -34314,6 +34360,7 @@ var rules_default = {
       title: "An OpenAPI document is published",
       description: "An HTTP API has its operations described in an OpenAPI document at a public address.",
       category: "interfaces",
+      job: "api",
       severity: "medium",
       scope: "site",
       references: ["https://spec.openapis.org/oas/latest.html"],
@@ -34326,6 +34373,7 @@ var rules_default = {
       title: "OpenAPI operations are described in full",
       description: "Each operation has an id and a description, and its parameters and responses have schemas.",
       category: "interfaces",
+      job: "api",
       severity: "medium",
       scope: "site",
       references: ["https://spec.openapis.org/oas/latest.html"],
@@ -34338,6 +34386,7 @@ var rules_default = {
       title: "The API behaves as its OpenAPI document says",
       description: "A safe read operation from the OpenAPI document returns what the document promises.",
       category: "interfaces",
+      job: "api",
       severity: "medium",
       scope: "site",
       references: ["https://spec.openapis.org/oas/latest.html"],
@@ -34350,6 +34399,7 @@ var rules_default = {
       title: "API errors are structured",
       description: "The API reports a failure as JSON problem details, not as an HTML page.",
       category: "interfaces",
+      job: "api",
       severity: "medium",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc9457"],
@@ -34362,6 +34412,7 @@ var rules_default = {
       title: "OAuth server metadata is published",
       description: "A site with its own OAuth or OpenID Connect server publishes that server's metadata at a well-known address.",
       category: "interfaces",
+      job: "sign-in",
       severity: "medium",
       scope: "site",
       references: [
@@ -34377,6 +34428,7 @@ var rules_default = {
       title: "The protected-resource document names the right resource",
       description: "A site with protected resources serves /.well-known/oauth-protected-resource, and the resource value in it matches the address that agents call.",
       category: "interfaces",
+      job: "sign-in",
       severity: "medium",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc9728"],
@@ -34389,6 +34441,7 @@ var rules_default = {
       title: "OAuth metadata is complete enough to sign in",
       description: "The authorization server that the site names publishes full metadata, including PKCE with S256 and the scopes a client may request.",
       category: "interfaces",
+      job: "sign-in",
       severity: "medium",
       scope: "site",
       references: [
@@ -34405,6 +34458,7 @@ var rules_default = {
       title: "The MCP server answers",
       description: "The advertised MCP endpoint completes the opening exchange and lists its tools.",
       category: "interfaces",
+      job: "mcp-server",
       severity: "medium",
       scope: "site",
       references: ["https://modelcontextprotocol.io/specification"],
@@ -34417,6 +34471,7 @@ var rules_default = {
       title: "Form fields have labels",
       description: "Every form field has a label that is tied to it in the markup.",
       category: "interfaces",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"],
@@ -34429,6 +34484,7 @@ var rules_default = {
       title: "Form fields declare their purpose",
       description: "Fields for common personal details have an autocomplete attribute that says what belongs in them.",
       category: "interfaces",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html"],
@@ -34441,6 +34497,7 @@ var rules_default = {
       title: "Buttons have a name",
       description: "Every button has text or a label that accessibility software can read.",
       category: "interfaces",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"],
@@ -34453,6 +34510,7 @@ var rules_default = {
       title: "Controls work from the keyboard",
       description: "A person or agent with only a keyboard can reach each control, and focus moves through the page in reading order.",
       category: "interfaces",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"],
@@ -34465,6 +34523,7 @@ var rules_default = {
       title: "Interactive widgets expose their state",
       description: "Menus, tabs, switches and similar widgets state in ARIA attributes whether they are open, selected or on.",
       category: "interfaces",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/TR/wai-aria-1.2/"],
@@ -34477,6 +34536,7 @@ var rules_default = {
       title: "An SDK or command-line tool is offered",
       description: "The site shows how to install an SDK or a command-line tool for its product.",
       category: "interfaces",
+      job: "site-pages",
       severity: "medium",
       scope: "site",
       references: [],
@@ -34489,6 +34549,7 @@ var rules_default = {
       title: "MCP servers have a published card",
       description: "Each MCP server of the site has a card at a location that clients know to check.",
       category: "interfaces",
+      job: "mcp-server",
       severity: "low",
       scope: "site",
       references: [
@@ -34504,6 +34565,7 @@ var rules_default = {
       title: "The MCP server card is complete",
       description: "The card tells a client everything it needs before it connects: who the server is, where it answers, what it can do and how to sign in.",
       category: "interfaces",
+      job: "mcp-server",
       severity: "low",
       scope: "site",
       references: [
@@ -34518,6 +34580,7 @@ var rules_default = {
       title: "MCP tools link their app views",
       description: "An MCP tool that has an interactive view gives its ui:// address, and the server delivers the view.",
       category: "interfaces",
+      job: "mcp-server",
       severity: "low",
       scope: "site",
       references: ["https://github.com/modelcontextprotocol/ext-apps"],
@@ -34530,6 +34593,7 @@ var rules_default = {
       title: "API responses state their rate limits",
       description: "Responses from the API carry headers with the quota and what remains of it.",
       category: "interfaces",
+      job: "api",
       severity: "low",
       scope: "site",
       references: ["https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/"],
@@ -34542,6 +34606,7 @@ var rules_default = {
       title: "A2A clients can find the agent card",
       description: "A site that runs an agent describes it in /.well-known/agent-card.json.",
       category: "interfaces",
+      job: "discovery-files",
       severity: "low",
       scope: "site",
       references: ["https://a2a-protocol.org/latest/specification/"],
@@ -34555,6 +34620,7 @@ var rules_default = {
       title: "auth.md explains agent registration",
       description: "The site serves an auth.md file that tells an agent how to register, either on its own or together with OAuth metadata.",
       category: "interfaces",
+      job: "sign-in",
       severity: "low",
       scope: "site",
       references: ["https://workos.com/auth-md"],
@@ -34567,6 +34633,7 @@ var rules_default = {
       title: "Agents can search the site",
       description: "One request to /.well-known/search returns results from the whole site.",
       category: "interfaces",
+      job: "discovery-files",
       severity: "low",
       scope: "site",
       references: ["https://developers.cloudflare.com/ai-search/how-to/search-for-agents/"],
@@ -34579,6 +34646,7 @@ var rules_default = {
       title: "An NLWeb ask endpoint is offered",
       description: "The site answers plain-language questions at /ask and through an MCP tool of the same name.",
       category: "interfaces",
+      job: "discovery-files",
       severity: "low",
       scope: "site",
       references: ["https://github.com/nlweb-ai/NLWeb"],
@@ -34591,6 +34659,7 @@ var rules_default = {
       title: "Personal agents get a discovery file",
       description: "The site tells personal agents how to deal with it in /.well-known/poppy.json, as the Personal Agent Protocol defines.",
       category: "interfaces",
+      job: "discovery-files",
       severity: "low",
       scope: "site",
       references: ["https://personalagentprotocol.org/docs/1.0/spec"],
@@ -34603,6 +34672,7 @@ var rules_default = {
       title: "The page offers WebMCP tools",
       description: "The page exposes its main actions to browser agents as WebMCP tools, through form attributes or a script.",
       category: "interfaces",
+      job: "webmcp",
       severity: "low",
       scope: "site",
       references: ["https://webmachinelearning.github.io/webmcp/"],
@@ -34616,6 +34686,7 @@ var rules_default = {
       title: "WebMCP covers the main forms",
       description: "On a page that uses WebMCP, each important form is available as a tool.",
       category: "interfaces",
+      job: "webmcp",
       severity: "low",
       scope: "site",
       references: ["https://webmachinelearning.github.io/webmcp/"],
@@ -34628,6 +34699,7 @@ var rules_default = {
       title: "WebMCP forms are well described",
       description: "Each form offered as a WebMCP tool has a clear name, and both the form and its parameters are described.",
       category: "interfaces",
+      job: "webmcp",
       severity: "low",
       scope: "site",
       references: ["https://webmachinelearning.github.io/webmcp/"],
@@ -34640,6 +34712,7 @@ var rules_default = {
       title: "Sensitive WebMCP forms wait for the user",
       description: "A form that pays, deletes or handles a password is not set to submit without confirmation.",
       category: "interfaces",
+      job: "webmcp",
       severity: "low",
       scope: "site",
       references: ["https://webmachinelearning.github.io/webmcp/"],
@@ -34652,6 +34725,7 @@ var rules_default = {
       title: "WebMCP tool definitions are safe to expose",
       description: "Tool definitions contain no secrets and carry the annotations that tell an agent how far to trust them.",
       category: "interfaces",
+      job: "webmcp",
       severity: "low",
       scope: "site",
       references: ["https://webmachinelearning.github.io/webmcp/"],
@@ -34664,6 +34738,7 @@ var rules_default = {
       title: "Checkout accepts agent payments",
       description: "A store lets an agent complete a purchase through a payment method made for agents.",
       category: "interfaces",
+      job: "payments",
       severity: "low",
       scope: "site",
       references: ["https://www.agenticcommerce.dev/"],
@@ -34676,6 +34751,7 @@ var rules_default = {
       title: "ACP support is announced",
       description: "A store that supports the Agentic Commerce Protocol says so in /.well-known/acp.json.",
       category: "interfaces",
+      job: "payments",
       severity: "low",
       scope: "site",
       references: ["https://www.agenticcommerce.dev/"],
@@ -34689,6 +34765,7 @@ var rules_default = {
       title: "A UCP profile is published",
       description: "A store that supports the Universal Commerce Protocol publishes its profile at /.well-known/ucp.",
       category: "interfaces",
+      job: "payments",
       severity: "low",
       scope: "site",
       references: ["https://ucp.dev/"],
@@ -34702,6 +34779,7 @@ var rules_default = {
       title: "x402 payments are supported",
       description: "A site that charges per request asks for payment with HTTP status 402 and x402 payment terms.",
       category: "interfaces",
+      job: "payments",
       severity: "low",
       scope: "site",
       references: ["https://www.x402.org/"],
@@ -34715,6 +34793,7 @@ var rules_default = {
       title: "MPP payment terms are published",
       description: "A site that charges for API calls states its Machine Payments Protocol terms in its OpenAPI document.",
       category: "interfaces",
+      job: "payments",
       severity: "low",
       scope: "site",
       references: ["https://mpp.dev/"],
@@ -34728,6 +34807,7 @@ var rules_default = {
       title: "AP2 support is announced",
       description: "A store agent that supports the Agent Payments Protocol declares it in its A2A agent card.",
       category: "interfaces",
+      job: "payments",
       severity: "low",
       scope: "site",
       references: ["https://ap2-protocol.org/"],
@@ -34741,6 +34821,7 @@ var rules_default = {
       title: "HSTS is enabled",
       description: "Responses carry a Strict-Transport-Security header that keeps clients on HTTPS for a long period.",
       category: "trust",
+      job: "server-responses",
       severity: "medium",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc6797"],
@@ -34753,6 +34834,7 @@ var rules_default = {
       title: "A Content-Security-Policy is set",
       description: "Responses carry a policy that limits where scripts and other resources may load from.",
       category: "trust",
+      job: "server-responses",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/TR/CSP3/"],
@@ -34765,6 +34847,7 @@ var rules_default = {
       title: "Content type sniffing is turned off",
       description: "Responses carry X-Content-Type-Options with the value nosniff.",
       category: "trust",
+      job: "server-responses",
       severity: "medium",
       scope: "site",
       references: ["https://fetch.spec.whatwg.org/"],
@@ -34777,6 +34860,7 @@ var rules_default = {
       title: "The site controls who may frame its pages",
       description: "A frame-ancestors policy or an X-Frame-Options header names the sites, if any, that may embed the pages.",
       category: "trust",
+      job: "server-responses",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/TR/CSP3/"],
@@ -34789,6 +34873,7 @@ var rules_default = {
       title: "A Referrer-Policy is set",
       description: "Responses state what part of a page address is passed on when a client follows a link.",
       category: "trust",
+      job: "server-responses",
       severity: "medium",
       scope: "site",
       references: ["https://www.w3.org/TR/referrer-policy/"],
@@ -34801,6 +34886,7 @@ var rules_default = {
       title: "The API states which origins may call it",
       description: "A public API answers browsers with CORS headers chosen on purpose, and never pairs a wildcard origin with credentials.",
       category: "trust",
+      job: "api",
       severity: "medium",
       scope: "site",
       references: ["https://fetch.spec.whatwg.org/"],
@@ -34813,6 +34899,7 @@ var rules_default = {
       title: "Structured data identifies the site",
       description: "The home page names the site or its organization in JSON-LD.",
       category: "trust",
+      job: "structured-data",
       severity: "medium",
       scope: "site",
       references: ["https://schema.org/WebSite", "https://schema.org/Organization"],
@@ -34825,6 +34912,7 @@ var rules_default = {
       title: "The site says who is behind it",
       description: "Pages about the owner, about how to make contact and about privacy exist and have real content.",
       category: "trust",
+      job: "site-pages",
       severity: "medium",
       scope: "site",
       references: [],
@@ -34837,6 +34925,7 @@ var rules_default = {
       title: "Editorial pages name their author",
       description: "The structured data of an editorial page says who wrote it.",
       category: "trust",
+      job: "page-templates",
       severity: "medium",
       scope: "site",
       references: ["https://schema.org/author"],
@@ -34849,6 +34938,7 @@ var rules_default = {
       title: "robots.txt states a policy for training crawlers",
       description: "A reader of robots.txt can tell which crawlers that collect model training data are blocked.",
       category: "trust",
+      job: "crawler-policy",
       severity: "medium",
       scope: "site",
       references: ["https://www.rfc-editor.org/rfc/rfc9309"],
@@ -34861,6 +34951,7 @@ var rules_default = {
       title: "robots.txt states how content may be used",
       description: "Lines in robots.txt, written as Content-Signal or as the Content-Usage rule of the IETF draft, say whether search, AI answers or training may use the content.",
       category: "trust",
+      job: "crawler-policy",
       severity: "low",
       scope: "site",
       references: [
@@ -34876,6 +34967,7 @@ var rules_default = {
       title: "Content-Usage preferences are stated",
       description: "The site states its AI usage preferences with the Content-Usage rule from the IETF AI Preferences work.",
       category: "trust",
+      job: "crawler-policy",
       severity: "low",
       scope: "site",
       references: ["https://datatracker.ietf.org/doc/draft-ietf-aipref-attach/"],
@@ -34888,6 +34980,7 @@ var rules_default = {
       title: "robots.txt uses the shared training token",
       description: "One robots.txt group for the token that AI training crawlers share sets a single rule for every crawler that honors it.",
       category: "trust",
+      job: "crawler-policy",
       severity: "low",
       scope: "site",
       references: [],
@@ -34900,6 +34993,7 @@ var rules_default = {
       title: "A TDMRep declaration is published",
       description: "A TDMRep file tells machines whether the site reserves the right to mine its content.",
       category: "trust",
+      job: "crawler-policy",
       severity: "low",
       scope: "site",
       references: ["https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240510/"],
@@ -34912,6 +35006,7 @@ var rules_default = {
       title: "An ai.txt policy is published",
       description: "An ai.txt file says what AI systems may do with the pages.",
       category: "trust",
+      job: "crawler-policy",
       severity: "low",
       scope: "site",
       references: ["https://site.spawning.ai/spawning-ai-txt"],
@@ -34924,6 +35019,7 @@ var rules_default = {
       title: "Bots the site runs can be verified",
       description: "A site that sends bots publishes the keys that let other sites check the signatures on their requests.",
       category: "trust",
+      job: "crawler-policy",
       severity: "low",
       scope: "site",
       references: ["https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/"],
@@ -34938,7 +35034,7 @@ var rules_default = {
 var SCANNER_IDS = ["isitagentready", "isagentready", "afdocs"];
 
 // src/catalog.ts
-var RULE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+var ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 var SEVERITIES = ["high", "medium", "low"];
 var SCOPES = ["site", "page"];
 function isObject2(value) {
@@ -34955,61 +35051,89 @@ function isHttpsUrl(value) {
 }
 function checkProblems(checks) {
   if (!isObject2(checks)) return ["checks must be an object"];
-  const problems2 = [];
+  const problems = [];
   let count2 = 0;
   for (const [scanner, ids] of Object.entries(checks)) {
     if (!SCANNER_IDS.includes(scanner)) {
-      problems2.push(`checks has unknown scanner '${scanner}'`);
+      problems.push(`checks has unknown scanner '${scanner}'`);
     } else if (!isTextList(ids)) {
-      problems2.push(`checks.${scanner} must be a list of check ids`);
+      problems.push(`checks.${scanner} must be a list of check ids`);
     } else {
       count2 += ids.length;
     }
   }
-  if (problems2.length === 0 && count2 === 0) problems2.push("checks has no check ids");
-  return problems2;
+  if (problems.length === 0 && count2 === 0) problems.push("checks has no check ids");
+  return problems;
 }
-function ruleProblems(rule, categories) {
-  const problems2 = [];
-  if (!isText(rule.title)) problems2.push("title must be a non-empty string");
-  if (!isText(rule.description)) problems2.push("description must be a non-empty string");
+function readJobs(jobs) {
+  if (!Array.isArray(jobs)) return { known: null, problems: ["jobs must be a list"] };
+  const problems = [];
+  const known = /* @__PURE__ */ new Set();
+  let readable = true;
+  for (const [index2, job] of jobs.entries()) {
+    if (!isObject2(job)) {
+      problems.push(`jobs[${index2}] must be an object`);
+      readable = false;
+      continue;
+    }
+    const { id, title } = job;
+    if (!isText(id) || !ID.test(id)) {
+      problems.push(`jobs[${index2}]: id must be lower-case words joined by hyphens`);
+      readable = false;
+    } else {
+      if (known.has(id)) problems.push(`job '${id}': id is used by more than one job`);
+      known.add(id);
+    }
+    if (!isText(title)) problems.push(`jobs[${index2}]: title must be a non-empty string`);
+  }
+  return { known: readable ? known : null, problems };
+}
+function ruleProblems(rule, categories, jobs) {
+  const problems = [];
+  if (!isText(rule.title)) problems.push("title must be a non-empty string");
+  if (!isText(rule.description)) problems.push("description must be a non-empty string");
   if (!categories.includes(rule.category)) {
-    problems2.push("category must be one of categories");
+    problems.push("category must be one of categories");
+  }
+  if (jobs !== null && !jobs.has(rule.job)) {
+    problems.push("job must be one of jobs");
   }
   if (!SEVERITIES.includes(rule.severity)) {
-    problems2.push(`severity must be one of ${SEVERITIES.join(", ")}`);
+    problems.push(`severity must be one of ${SEVERITIES.join(", ")}`);
   }
   if (!SCOPES.includes(rule.scope)) {
-    problems2.push(`scope must be one of ${SCOPES.join(", ")}`);
+    problems.push(`scope must be one of ${SCOPES.join(", ")}`);
   }
   if (!isTextList(rule.references) || !rule.references.every(isHttpsUrl)) {
-    problems2.push("references must be a list of https URLs");
+    problems.push("references must be a list of https URLs");
   }
-  return [...problems2, ...checkProblems(rule.checks)];
+  return [...problems, ...checkProblems(rule.checks)];
 }
 function parseCatalog(data) {
   if (!isObject2(data)) throw new Error("catalog must be an object");
-  const problems2 = [];
-  if (!Number.isInteger(data.version)) problems2.push("version must be an integer");
+  const problems = [];
+  if (!Number.isInteger(data.version)) problems.push("version must be an integer");
   const categories = isTextList(data.categories) ? data.categories : [];
-  if (!isTextList(data.categories)) problems2.push("categories must be a list of names");
-  if (!Array.isArray(data.rules)) problems2.push("rules must be a list");
+  if (!isTextList(data.categories)) problems.push("categories must be a list of names");
+  const jobs = readJobs(data.jobs);
+  problems.push(...jobs.problems);
+  if (!Array.isArray(data.rules)) problems.push("rules must be a list");
   const ids = /* @__PURE__ */ new Set();
   const owners = /* @__PURE__ */ new Map();
   const entries = Array.isArray(data.rules) ? data.rules : [];
   for (const [index2, rule] of entries.entries()) {
     if (!isObject2(rule)) {
-      problems2.push(`rules[${index2}] must be an object`);
+      problems.push(`rules[${index2}] must be an object`);
       continue;
     }
     const { id, checks } = rule;
-    if (!isText(id) || !RULE_ID.test(id)) {
-      problems2.push(`rules[${index2}]: id must be lower-case words joined by hyphens`);
+    if (!isText(id) || !ID.test(id)) {
+      problems.push(`rules[${index2}]: id must be lower-case words joined by hyphens`);
       continue;
     }
-    if (ids.has(id)) problems2.push(`rule '${id}': id is used by more than one rule`);
+    if (ids.has(id)) problems.push(`rule '${id}': id is used by more than one rule`);
     ids.add(id);
-    problems2.push(...ruleProblems(rule, categories).map((p) => `rule '${id}': ${p}`));
+    problems.push(...ruleProblems(rule, categories, jobs.known).map((p) => `rule '${id}': ${p}`));
     for (const scanner of SCANNER_IDS) {
       const mapped = isObject2(checks) ? checks[scanner] : void 0;
       for (const checkId of isTextList(mapped) ? mapped : []) {
@@ -35018,12 +35142,18 @@ function parseCatalog(data) {
         if (owner === void 0) {
           owners.set(key, id);
         } else {
-          problems2.push(`${scanner} check '${checkId}' is mapped by both '${owner}' and '${id}'`);
+          problems.push(`${scanner} check '${checkId}' is mapped by both '${owner}' and '${id}'`);
         }
       }
     }
   }
-  if (problems2.length > 0) throw new Error(problems2.join("\n"));
+  if (jobs.problems.length === 0 && Array.isArray(data.rules) && entries.every(isObject2)) {
+    const named = new Set(entries.map((rule) => rule.job));
+    for (const id of jobs.known) {
+      if (!named.has(id)) problems.push(`job '${id}': no rule names it`);
+    }
+  }
+  if (problems.length > 0) throw new Error(problems.join("\n"));
   return data;
 }
 function loadCatalog() {
@@ -35052,43 +35182,43 @@ function worse(a, b) {
   return RANK[b] > RANK[a] ? b : a;
 }
 function mergePages(checks) {
-  const pages = /* @__PURE__ */ new Map();
+  const pages2 = /* @__PURE__ */ new Map();
   for (const { url, status } of checks.flatMap((check24) => check24.pages)) {
     const key = pageKey(url);
-    const page = pages.get(key) ?? { url, status };
-    pages.set(key, { url: page.url, status: worse(page.status, status) });
+    const page = pages2.get(key) ?? { url, status };
+    pages2.set(key, { url: page.url, status: worse(page.status, status) });
   }
-  return [...pages.values()];
+  return [...pages2.values()];
 }
 function toCell(checks, siteScope) {
   const worst = checks.reduce((a, b) => worse(a.status, b.status) === a.status ? a : b);
-  const pages = mergePages(checks);
+  const pages2 = mergePages(checks);
   return {
     status: worst.status,
     message: worst.message,
     link: worst.link,
     checkIds: [...new Set(checks.map((check24) => check24.checkId))],
-    pages,
-    testedPages: pages.length,
-    failingPages: pages.filter((page) => page.status === "fail").length,
-    mixed: siteScope && new Set(pages.map((page) => page.status)).size > 1
+    pages: pages2,
+    testedPages: pages2.length,
+    failingPages: pages2.filter((page) => page.status === "fail").length,
+    mixed: siteScope && new Set(pages2.map((page) => page.status)).size > 1
   };
 }
 function verdictOf(cells) {
-  const worst = cells.reduce((a, cell3) => worse(a, cell3.status), "skip");
+  const worst = cells.reduce((a, cell2) => worse(a, cell2.status), "skip");
   return worst === "pass" || worst === "warn" || worst === "fail" ? worst : "skip";
 }
-function passedUrls(cell3, primary) {
-  if (cell3.pages.length === 0) return [primary];
-  return cell3.pages.filter((page) => page.status === "pass").map((page) => page.url);
+function passedUrls(cell2, primary) {
+  if (cell2.pages.length === 0) return [primary];
+  return cell2.pages.filter((page) => page.status === "pass").map((page) => page.url);
 }
 function flagOf(cells, primary) {
-  const failing = cells.filter((cell3) => cell3.status === "fail");
-  const passing = cells.filter((cell3) => cell3.status === "pass");
+  const failing = cells.filter((cell2) => cell2.status === "fail");
+  const passing = cells.filter((cell2) => cell2.status === "pass");
   if (failing.length === 0 || passing.length === 0) return null;
-  const passed = passing.flatMap((cell3) => passedUrls(cell3, primary));
-  const elsewhere = failing.every((cell3) => {
-    const failed = cell3.pages.filter((page) => page.status === "fail");
+  const passed = passing.flatMap((cell2) => passedUrls(cell2, primary));
+  const elsewhere = failing.every((cell2) => {
+    const failed = cell2.pages.filter((page) => page.status === "fail");
     return failed.length > 0 && !failed.some((page) => passed.some((url) => sameUrl(page.url, url)));
   });
   return elsewhere ? "scope-difference" : "disagreement";
@@ -35109,6 +35239,7 @@ function ruleRow(catalog2, rule, runs, primary) {
     ruleId: rule.id,
     title: rule.title,
     category: rule.category,
+    job: rule.job,
     severity: rule.severity,
     scope: rule.scope,
     verdict: verdictOf(found),
@@ -35122,37 +35253,37 @@ function compare(a, b) {
 }
 function unmappedChecks(catalog2, runs) {
   return SCANNER_IDS.flatMap((scanner) => {
-    const unmapped = /* @__PURE__ */ new Map();
+    const unmapped2 = /* @__PURE__ */ new Map();
     for (const check24 of runs.filter((run5) => run5.scanner === scanner).flatMap((run5) => run5.checks)) {
       if (ruleFor(catalog2, scanner, check24.checkId) !== void 0) continue;
-      unmapped.set(check24.checkId, [...unmapped.get(check24.checkId) ?? [], check24]);
+      unmapped2.set(check24.checkId, [...unmapped2.get(check24.checkId) ?? [], check24]);
     }
-    return [...unmapped].sort(([a], [b]) => compare(a, b)).map(([checkId, results]) => ({ scanner, checkId, results }));
+    return [...unmapped2].sort(([a], [b]) => compare(a, b)).map(([checkId, results]) => ({ scanner, checkId, results }));
   });
 }
 function unmappedRow(scanner, checkId, results) {
-  const cell3 = toCell(results, false);
+  const cell2 = toCell(results, false);
   return {
     ruleId: `${scanner}:${checkId}`,
     title: checkId,
     category: "unmapped",
     severity: null,
     scope: null,
-    verdict: verdictOf([cell3]),
+    verdict: verdictOf([cell2]),
     flag: null,
     references: [],
-    cells: { [scanner]: cell3 }
+    cells: { [scanner]: cell2 }
   };
 }
 function tallyOf(rows, { countAccepted = false } = {}) {
   const tally = { pass: 0, warn: 0, fail: 0, skip: 0, applicable: 0 };
-  let accepted = 0;
+  let accepted2 = 0;
   for (const row of rows) {
-    if (row.accepted) accepted += 1;
+    if (row.accepted) accepted2 += 1;
     else tally[row.verdict] += 1;
   }
   tally.applicable = tally.pass + tally.warn + tally.fail;
-  return countAccepted ? { ...tally, accepted } : tally;
+  return countAccepted ? { ...tally, accepted: accepted2 } : tally;
 }
 function consolidate({ catalog: catalog2, runs, urls, tool, now }) {
   const [primary] = urls;
@@ -35305,7 +35436,7 @@ function brokenPins(rule, pin, messages) {
 function applyAcceptList(report, entries, messages) {
   const unused = [];
   const unmatchedPins = [];
-  const accepted = /* @__PURE__ */ new Map();
+  const accepted2 = /* @__PURE__ */ new Map();
   for (const { rule, reason, pin } of entries) {
     const row = report.rows.find(({ ruleId }) => ruleId === rule);
     if (row === void 0) continue;
@@ -35313,13 +35444,13 @@ function applyAcceptList(report, entries, messages) {
       unused.push(rule);
       continue;
     }
-    const said = messages.get(rule);
-    const broken = pin === null ? [] : brokenPins(rule, pin, said);
-    if (broken.length === 0) accepted.set(rule, { reason, messages: said });
+    const said2 = messages.get(rule);
+    const broken = pin === null ? [] : brokenPins(rule, pin, said2);
+    if (broken.length === 0) accepted2.set(rule, { reason, messages: said2 });
     else unmatchedPins.push(...broken);
   }
   const rows = report.rows.map((row) => {
-    const note = accepted.get(row.ruleId);
+    const note = accepted2.get(row.ruleId);
     return note === void 0 ? row : { ...row, accepted: note };
   });
   return {
@@ -35355,7 +35486,7 @@ function isLocalHost(hostname) {
   return LOCAL.check(host, family === 4 ? "ipv4" : "ipv6");
 }
 function list(value, separator) {
-  return value.split(separator).map((item) => item.trim()).filter((item) => item !== "");
+  return value.split(separator).map((item2) => item2.trim()).filter((item2) => item2 !== "");
 }
 function parseScanners(value) {
   if (value.trim() === "") return [...SCANNER_IDS];
@@ -35398,7 +35529,7 @@ function parseUrls(value, hosted) {
   return urls;
 }
 function isTextList2(value) {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
+  return Array.isArray(value) && value.every((item2) => typeof item2 === "string");
 }
 function isPage(value) {
   if (typeof value === "string") return true;
@@ -35449,11 +35580,11 @@ function parseInputs(raw, log) {
 }
 
 // src/neutralise.ts
-function neutralise(text4) {
-  return text4.replaceAll("##[", "## [");
+function neutralise(text6) {
+  return text6.replaceAll("##[", "## [");
 }
-function logLine(text4) {
-  return neutralise(text4.replace(/[\r\n]+/g, " "));
+function logLine(text6) {
+  return neutralise(text6.replace(/[\r\n]+/g, " "));
 }
 
 // src/run.ts
@@ -35515,8 +35646,8 @@ var DEFAULT_BULK_BLOB_CHARS = 2e3;
 var DEFAULT_BULK_DOMINANT_SHARE = 50;
 var MIN_PAGES_FOR_SCORING = 5;
 var SPEC_BASE_URL = "https://agentdocsspec.com/spec/web/";
-function specCheckUrl(category, checkId) {
-  return `${SPEC_BASE_URL}${category}/#${checkId}`;
+function specCheckUrl(category2, checkId) {
+  return `${SPEC_BASE_URL}${category2}/#${checkId}`;
 }
 var SPEC_VERSION = "v0.6.0";
 var SCORING_VERSION = "0.2.0";
@@ -35580,7 +35711,7 @@ function validateUrl(value, field) {
 }
 function validateRunnerOptions(options) {
   const errors = [];
-  const warnings = [];
+  const warnings3 = [];
   const pushError = (issue) => {
     if (issue)
       errors.push(issue);
@@ -35705,7 +35836,7 @@ function validateRunnerOptions(options) {
   return {
     valid: errors.length === 0,
     errors,
-    warnings
+    warnings: warnings3
   };
 }
 
@@ -35719,10 +35850,10 @@ var HTML_PATTERNS = [/<!doctype\s/i, /<html[\s>]/i, /<head[\s>]/i, /<body[\s>]/i
 var MD_HEADING = /^#{1,6}\s+\S/m;
 var MD_LINK = /\[[^\]]+\]\([^)]+\)/;
 var MD_CODE_FENCE = /^```/m;
-function stripCode(text4) {
-  text4 = text4.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[ \t]*$/gm, "");
-  text4 = text4.replace(/`[^`\n]+`/g, "``");
-  return text4;
+function stripCode(text6) {
+  text6 = text6.replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[ \t]*$/gm, "");
+  text6 = text6.replace(/`[^`\n]+`/g, "``");
+  return text6;
 }
 function looksLikeHtml(body) {
   const sample = stripCode(body).slice(0, 2e3);
@@ -35769,15 +35900,15 @@ function analyzeRendering(html) {
   const headings = body.querySelectorAll("h1, h2, h3, h4, h5, h6");
   let contentHeadings = 0;
   for (const h of headings) {
-    const text4 = h.textContent.trim();
-    if (text4.length > 3)
+    const text6 = h.textContent.trim();
+    if (text6.length > 3)
       contentHeadings++;
   }
   const paragraphs = body.querySelectorAll("p");
   let contentParagraphs = 0;
   for (const p of paragraphs) {
-    const text4 = p.textContent.trim();
-    if (text4.length > 30)
+    const text6 = p.textContent.trim();
+    if (text6.length > 30)
       contentParagraphs++;
   }
   const codeBlocks = body.querySelectorAll("pre, code").length;
@@ -36113,8 +36244,8 @@ function createHttpClient(options) {
               }, timeoutMs);
             });
             try {
-              const text4 = await Promise.race([response.text(), timedOut]);
-              return { text: text4, bytes: Buffer.byteLength(text4, "utf8") };
+              const text6 = await Promise.race([response.text(), timedOut]);
+              return { text: text6, bytes: Buffer.byteLength(text6, "utf8") };
             } catch (err) {
               if (err instanceof BodyReadTimeoutError)
                 throw err;
@@ -36171,10 +36302,10 @@ function createHttpClient(options) {
           if (originPattern && options.targetOrigin) {
             const ct = response.headers.get("content-type") ?? "";
             if (/text|xml|json|markdown/.test(ct)) {
-              const { text: text4, bytes } = eager ?? await readBody();
+              const { text: text6, bytes } = eager ?? await readBody();
               originPattern.lastIndex = 0;
               const target = options.targetOrigin;
-              const rewritten = text4.replace(originPattern, () => target);
+              const rewritten = text6.replace(originPattern, () => target);
               const rewrittenBody = { text: rewritten, bytes };
               return {
                 ok: response.ok,
@@ -36523,7 +36654,7 @@ async function runChecks(baseUrl, options) {
       durationMs: Date.now() - startedAt
     });
   }
-  const summary = {
+  const summary2 = {
     total: results.length,
     pass: results.filter((r) => r.status === "pass").length,
     warn: results.filter((r) => r.status === "warn").length,
@@ -36538,9 +36669,9 @@ async function runChecks(baseUrl, options) {
       description: check24.description,
       specUrl: specCheckUrl(check24.category, check24.id)
     };
-    const category = CATEGORIES.find((c) => c.id === check24.category);
-    if (category)
-      categories[category.id] = { name: category.name, order: category.order };
+    const category2 = CATEGORIES.find((c) => c.id === check24.category);
+    if (category2)
+      categories[category2.id] = { name: category2.name, order: category2.order };
   }
   const urlTags = ctx._sampledPages?.urlTags;
   const discoverySources = ctx._sampledPages?.sources;
@@ -36553,7 +36684,7 @@ async function runChecks(baseUrl, options) {
     afdocsVersion: AFDOCS_VERSION,
     specVersion: SPEC_VERSION,
     results,
-    summary,
+    summary: summary2,
     checkDefinitions,
     categories,
     ...urlTags && { urlTags },
@@ -39067,8 +39198,8 @@ function decodeNamedCharacterReference(value) {
 }
 
 // node_modules/micromark-util-chunked/index.js
-function splice(list3, start, remove, items) {
-  const end = list3.length;
+function splice(list4, start, remove, items) {
+  const end = list4.length;
   let chunkStart = 0;
   let parameters;
   if (start < 0) {
@@ -39080,22 +39211,22 @@ function splice(list3, start, remove, items) {
   if (items.length < 1e4) {
     parameters = Array.from(items);
     parameters.unshift(start, remove);
-    list3.splice(...parameters);
+    list4.splice(...parameters);
   } else {
-    if (remove) list3.splice(start, remove);
+    if (remove) list4.splice(start, remove);
     while (chunkStart < items.length) {
       parameters = items.slice(chunkStart, chunkStart + 1e4);
       parameters.unshift(start, 0);
-      list3.splice(...parameters);
+      list4.splice(...parameters);
       chunkStart += 1e4;
       start += 1e4;
     }
   }
 }
-function push(list3, items) {
-  if (list3.length > 0) {
-    splice(list3, list3.length, 0, items);
-    return list3;
+function push(list4, items) {
+  if (list4.length > 0) {
+    splice(list4, list4.length, 0, items);
+    return list4;
   }
   return items;
 }
@@ -39130,12 +39261,12 @@ function syntaxExtension(all2, extension2) {
     }
   }
 }
-function constructs(existing, list3) {
+function constructs(existing, list4) {
   let index2 = -1;
   const before = [];
-  while (++index2 < list3.length) {
+  while (++index2 < list4.length) {
     ;
-    (list3[index2].add === "after" ? existing : before).push(list3[index2]);
+    (list4[index2].add === "after" ? existing : before).push(list4[index2]);
   }
   splice(existing, 0, 0, before);
 }
@@ -39405,9 +39536,9 @@ function initializeDocument(effects) {
   return start;
   function start(code) {
     if (continued < stack.length) {
-      const item = stack[continued];
-      self.containerState = item[1];
-      return effects.attempt(item[0].continuation, documentContinue, checkNewContainers)(code);
+      const item2 = stack[continued];
+      self.containerState = item2[1];
+      return effects.attempt(item2[0].continuation, documentContinue, checkNewContainers)(code);
     }
     return checkNewContainers(code);
   }
@@ -39647,7 +39778,7 @@ function resolveAllAttention(events, context) {
             },
             end
           };
-          const text4 = {
+          const text6 = {
             type: use > 1 ? "strongText" : "emphasisText",
             start: {
               ...events[open][1].end
@@ -39675,9 +39806,9 @@ function resolveAllAttention(events, context) {
           if (events[open][1].end.offset - events[open][1].start.offset) {
             nextEvents = push(nextEvents, [["enter", events[open][1], context], ["exit", events[open][1], context]]);
           }
-          nextEvents = push(nextEvents, [["enter", group, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text4, context]]);
+          nextEvents = push(nextEvents, [["enter", group, context], ["enter", openingSequence, context], ["exit", openingSequence, context], ["enter", text6, context]]);
           nextEvents = push(nextEvents, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + 1, index2), context));
-          nextEvents = push(nextEvents, [["exit", text4, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group, context]]);
+          nextEvents = push(nextEvents, [["exit", text6, context], ["enter", closingSequence, context], ["exit", closingSequence, context], ["exit", group, context]]);
           let offset = 0;
           if (events[index2][1].end.offset - events[index2][1].start.offset) {
             offset = 2;
@@ -40467,9 +40598,9 @@ var SpliceBuffer = class {
    * @returns {undefined}
    *   Nothing.
    */
-  push(item) {
+  push(item2) {
     this.setCursor(Number.POSITIVE_INFINITY);
-    this.left.push(item);
+    this.left.push(item2);
   }
   /**
    * Inserts many items to the high-numbered side of the array.
@@ -40493,9 +40624,9 @@ var SpliceBuffer = class {
    * @returns {undefined}
    *   Nothing.
    */
-  unshift(item) {
+  unshift(item2) {
     this.setCursor(0);
-    this.right.push(item);
+    this.right.push(item2);
   }
   /**
    * Inserts many items to the low-numbered side of the array;
@@ -40533,13 +40664,13 @@ var SpliceBuffer = class {
     }
   }
 };
-function chunkedPush(list3, right) {
+function chunkedPush(list4, right) {
   let chunkStart = 0;
   if (right.length < 1e4) {
-    list3.push(...right);
+    list4.push(...right);
   } else {
     while (chunkStart < right.length) {
-      list3.push(...right.slice(chunkStart, chunkStart + 1e4));
+      list4.push(...right.slice(chunkStart, chunkStart + 1e4));
       chunkStart += 1e4;
     }
   }
@@ -41134,13 +41265,13 @@ function resolveHeadingAtx(events, context) {
       start: events[contentStart][1].start,
       end: events[contentEnd][1].end
     };
-    const text4 = {
+    const text6 = {
       type: "chunkText",
       start: events[contentStart][1].start,
       end: events[contentEnd][1].end,
       contentType: "text"
     };
-    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content3, context], ["enter", text4, context], ["exit", text4, context], ["exit", content3, context]]);
+    splice(events, contentStart, contentEnd - contentStart + 1, [["enter", content3, context], ["enter", text6, context], ["exit", text6, context], ["exit", content3, context]]);
   }
   return events;
 }
@@ -42009,7 +42140,7 @@ function resolveToLabelEnd(events, context) {
       ...events[close][1].end
     }
   };
-  const text4 = {
+  const text6 = {
     type: "labelText",
     start: {
       ...events[open + offset + 2][1].end
@@ -42020,9 +42151,9 @@ function resolveToLabelEnd(events, context) {
   };
   media = [["enter", group, context], ["enter", label, context]];
   media = push(media, events.slice(open + 1, open + offset + 3));
-  media = push(media, [["enter", text4, context]]);
+  media = push(media, [["enter", text6, context]]);
   media = push(media, resolveAll(context.parser.constructs.insideSpan.null, events.slice(open + offset + 4, close - 3), context));
-  media = push(media, [["exit", text4, context], events[close - 2], events[close - 1], ["exit", label, context]]);
+  media = push(media, [["exit", text6, context], events[close - 2], events[close - 1], ["exit", label, context]]);
   media = push(media, events.slice(close + 1));
   media = push(media, [["exit", group, context]]);
   splice(events, open, events.length, media);
@@ -42416,7 +42547,7 @@ function resolveToSetextUnderline(events, context) {
   const editMap = new EditMap();
   let index2 = events.length;
   let content3;
-  let text4;
+  let text6;
   let definition2;
   while (index2--) {
     if (events[index2][0] === "enter") {
@@ -42425,7 +42556,7 @@ function resolveToSetextUnderline(events, context) {
         break;
       }
       if (events[index2][1].type === "paragraph") {
-        text4 = index2;
+        text6 = index2;
       }
     } else {
       if (events[index2][1].type === "content") {
@@ -42445,9 +42576,9 @@ function resolveToSetextUnderline(events, context) {
       ...events[events.length - 1][1].end
     }
   };
-  events[text4][1].type = "setextHeadingText";
+  events[text6][1].type = "setextHeadingText";
   if (definition2) {
-    editMap.add(text4, 0, [["enter", heading, context]]);
+    editMap.add(text6, 0, [["enter", heading, context]]);
     editMap.add(definition2 + 1, 0, [["exit", events[content3][1], context]]);
     events[content3][1].end = {
       ...events[definition2][1].end
@@ -42552,10 +42683,10 @@ function initializeFactory(field) {
   function initializeText(effects) {
     const self = this;
     const constructs2 = this.parser.constructs[field];
-    const text4 = effects.attempt(constructs2, start, notText);
+    const text6 = effects.attempt(constructs2, start, notText);
     return start;
     function start(code) {
-      return atBreak(code) ? text4(code) : notText(code);
+      return atBreak(code) ? text6(code) : notText(code);
     }
     function notText(code) {
       if (code === null) {
@@ -42569,7 +42700,7 @@ function initializeFactory(field) {
     function data(code) {
       if (atBreak(code)) {
         effects.exit("data");
-        return text4(code);
+        return text6(code);
       }
       effects.consume(code);
       return data;
@@ -42578,12 +42709,12 @@ function initializeFactory(field) {
       if (code === null) {
         return true;
       }
-      const list3 = constructs2[code];
+      const list4 = constructs2[code];
       let index2 = -1;
-      if (list3) {
-        while (++index2 < list3.length) {
-          const item = list3[index2];
-          if (!item.previous || item.previous.call(self, self.previous)) {
+      if (list4) {
+        while (++index2 < list4.length) {
+          const item2 = list4[index2];
+          if (!item2.previous || item2.previous.call(self, self.previous)) {
             return true;
           }
         }
@@ -42921,22 +43052,22 @@ function createTokenizer(parser, initialize, from) {
         function start(code) {
           const left = code !== null && map[code];
           const all2 = code !== null && map.null;
-          const list3 = [
+          const list4 = [
             // To do: add more extension tests.
             /* c8 ignore next 2 */
             ...Array.isArray(left) ? left : left ? [left] : [],
             ...Array.isArray(all2) ? all2 : all2 ? [all2] : []
           ];
-          return handleListOfConstructs(list3)(code);
+          return handleListOfConstructs(list4)(code);
         }
       }
-      function handleListOfConstructs(list3) {
-        listOfConstructs = list3;
+      function handleListOfConstructs(list4) {
+        listOfConstructs = list4;
         constructIndex = 0;
-        if (list3.length === 0) {
+        if (list4.length === 0) {
           return bogusState;
         }
-        return handleConstruct(list3[constructIndex]);
+        return handleConstruct(list4[constructIndex]);
       }
       function handleConstruct(construct) {
         return start;
@@ -43285,8 +43416,8 @@ function compiler(options) {
       link: opener(link3),
       listItem: opener(listItem),
       listItemValue: onenterlistitemvalue,
-      listOrdered: opener(list3, onenterlistordered),
-      listUnordered: opener(list3),
+      listOrdered: opener(list4, onenterlistordered),
+      listUnordered: opener(list4),
       paragraph: opener(paragraph),
       reference: onenterreference,
       referenceString: buffer,
@@ -43506,17 +43637,17 @@ function compiler(options) {
           });
         }
         if (event[1].type === "listItemPrefix") {
-          const item = {
+          const item2 = {
             type: "listItem",
             _spread: false,
             start: Object.assign({}, event[1].start),
             // @ts-expect-error: we’ll add `end` in a second.
             end: void 0
           };
-          listItem2 = item;
+          listItem2 = item2;
           insertions.push({
             at: index2,
-            event: ["enter", item, event[2]]
+            event: ["enter", item2, event[2]]
           });
           firstBlankLineIndex = void 0;
           atMarker = true;
@@ -43662,7 +43793,7 @@ function compiler(options) {
     const siblings = node2.children;
     let tail = siblings[siblings.length - 1];
     if (!tail || tail.type !== "text") {
-      tail = text4();
+      tail = text6();
       tail.position = {
         start: point2(token.start),
         // @ts-expect-error: we’ll add `end` later.
@@ -43888,7 +44019,7 @@ function compiler(options) {
       position: void 0
     };
   }
-  function list3(token) {
+  function list4(token) {
     return {
       type: "list",
       ordered: token.type === "listOrdered",
@@ -43921,7 +44052,7 @@ function compiler(options) {
       position: void 0
     };
   }
-  function text4() {
+  function text6() {
     return {
       type: "text",
       value: "",
@@ -44423,7 +44554,7 @@ function resolveTable(events, context) {
   let inFirstCellAwaitingPipe = true;
   let rowKind = 0;
   let lastCell = [0, 0, 0, 0];
-  let cell3 = [0, 0, 0, 0];
+  let cell2 = [0, 0, 0, 0];
   let afterHeadAwaitingFirstBodyRow = false;
   let lastTableEnd = 0;
   let currentTable;
@@ -44452,7 +44583,7 @@ function resolveTable(events, context) {
         inFirstCellAwaitingPipe = true;
         currentCell = void 0;
         lastCell = [0, 0, 0, 0];
-        cell3 = [0, index2 + 1, 0, 0];
+        cell2 = [0, index2 + 1, 0, 0];
         if (afterHeadAwaitingFirstBodyRow) {
           afterHeadAwaitingFirstBodyRow = false;
           currentBody = {
@@ -44466,24 +44597,24 @@ function resolveTable(events, context) {
         rowKind = token.type === "tableDelimiterRow" ? 2 : currentBody ? 3 : 1;
       } else if (rowKind && (token.type === "data" || token.type === "tableDelimiterMarker" || token.type === "tableDelimiterFiller")) {
         inFirstCellAwaitingPipe = false;
-        if (cell3[2] === 0) {
+        if (cell2[2] === 0) {
           if (lastCell[1] !== 0) {
-            cell3[0] = cell3[1];
+            cell2[0] = cell2[1];
             currentCell = flushCell(map, context, lastCell, rowKind, void 0, currentCell);
             lastCell = [0, 0, 0, 0];
           }
-          cell3[2] = index2;
+          cell2[2] = index2;
         }
       } else if (token.type === "tableCellDivider") {
         if (inFirstCellAwaitingPipe) {
           inFirstCellAwaitingPipe = false;
         } else {
           if (lastCell[1] !== 0) {
-            cell3[0] = cell3[1];
+            cell2[0] = cell2[1];
             currentCell = flushCell(map, context, lastCell, rowKind, void 0, currentCell);
           }
-          lastCell = cell3;
-          cell3 = [lastCell[1], index2, 0, 0];
+          lastCell = cell2;
+          cell2 = [lastCell[1], index2, 0, 0];
         }
       }
     } else if (token.type === "tableHead") {
@@ -44492,14 +44623,14 @@ function resolveTable(events, context) {
     } else if (token.type === "tableRow" || token.type === "tableDelimiterRow") {
       lastTableEnd = index2;
       if (lastCell[1] !== 0) {
-        cell3[0] = cell3[1];
+        cell2[0] = cell2[1];
         currentCell = flushCell(map, context, lastCell, rowKind, index2, currentCell);
-      } else if (cell3[1] !== 0) {
-        currentCell = flushCell(map, context, cell3, rowKind, index2, currentCell);
+      } else if (cell2[1] !== 0) {
+        currentCell = flushCell(map, context, cell2, rowKind, index2, currentCell);
       }
       rowKind = 0;
     } else if (rowKind && (token.type === "data" || token.type === "tableDelimiterMarker" || token.type === "tableDelimiterFiller")) {
-      cell3[3] = index2;
+      cell2[3] = index2;
     }
   }
   if (lastTableEnd !== 0) {
@@ -44560,15 +44691,15 @@ function flushCell(map, context, range, rowKind, rowEnd, previousCell) {
   }
   return previousCell;
 }
-function flushTableEnd(map, context, index2, table2, tableBody) {
+function flushTableEnd(map, context, index2, table3, tableBody) {
   const exits = [];
   const related = getPoint(context.events, index2);
   if (tableBody) {
     tableBody.end = Object.assign({}, related);
     exits.push(["exit", tableBody, context]);
   }
-  table2.end = Object.assign({}, related);
-  exits.push(["exit", table2, context]);
+  table3.end = Object.assign({}, related);
+  exits.push(["exit", table3, context]);
   map.add(index2 + 1, 0, exits);
 }
 function getPoint(events, index2) {
@@ -44621,8 +44752,8 @@ function promisesMarkdownUrl(url) {
     return false;
   }
 }
-function shorten2(text4) {
-  const flat = text4.replace(/\s+/g, " ").trim();
+function shorten(text6) {
+  const flat = text6.replace(/\s+/g, " ").trim();
   return flat.length > MAX_TEXT ? `${flat.slice(0, MAX_TEXT - 1)}\u2026` : flat;
 }
 function linkText(node2) {
@@ -44637,7 +44768,7 @@ function linkText(node2) {
 function scanRawLinks(content3) {
   const tree = parseMarkdown(content3);
   const definitions = /* @__PURE__ */ new Map();
-  const links2 = [];
+  const links3 = [];
   const blanked = content3.split("");
   const collectDefinitions = (node2) => {
     if (node2.type === "definition" && !definitions.has(node2.identifier)) {
@@ -44662,7 +44793,7 @@ function scanRawLinks(content3) {
     if (node2.type === "link" || node2.type === "image" || node2.type === "linkReference" || node2.type === "imageReference") {
       const destination = "url" in node2 ? node2.url : definitions.get(node2.identifier);
       if (destination !== void 0 && content3[offset] !== "<") {
-        links2.push({
+        links3.push({
           text: linkText(node2),
           destination,
           isImage: node2.type === "image" || node2.type === "imageReference",
@@ -44675,7 +44806,7 @@ function scanRawLinks(content3) {
       node2.children.forEach(visit);
   };
   visit(tree);
-  return { links: links2, blanked: blanked.join("") };
+  return { links: links3, blanked: blanked.join("") };
 }
 function classifyLink(url) {
   if (url.startsWith("#"))
@@ -44690,14 +44821,14 @@ function classifyLink(url) {
     return "root-relative";
   return "path-relative";
 }
-function describe(rawUrl, text4, baseUrl) {
+function describe(rawUrl, text6, baseUrl) {
   const url = rawUrl.trim();
   if (url === "" || UNSAFE_DESTINATION.test(url))
     return null;
   const linkClass = classifyLink(url);
   const link3 = {
     url,
-    text: shorten2(text4),
+    text: shorten(text6),
     class: linkClass,
     unresolvable: false,
     crossOrigin: false,
@@ -44718,7 +44849,7 @@ function describe(rawUrl, text4, baseUrl) {
   return link3;
 }
 function scanMarkdownLinks(content3, baseUrl) {
-  const links2 = [];
+  const links3 = [];
   const images = [];
   const seenLinks = /* @__PURE__ */ new Set();
   const seenImages = /* @__PURE__ */ new Set();
@@ -44726,15 +44857,15 @@ function scanMarkdownLinks(content3, baseUrl) {
     const link3 = describe(raw.destination, raw.text, baseUrl);
     if (!link3)
       continue;
-    const [bucket, seen] = raw.isImage ? [images, seenImages] : [links2, seenLinks];
+    const [bucket, seen] = raw.isImage ? [images, seenImages] : [links3, seenLinks];
     if (seen.has(link3.url))
       continue;
     seen.add(link3.url);
     bucket.push(link3);
   }
-  return { links: links2, images };
+  return { links: links3, images };
 }
-function countByClass(links2) {
+function countByClass(links3) {
   const counts = {
     absolute: 0,
     protocolRelative: 0,
@@ -44744,9 +44875,9 @@ function countByClass(links2) {
     otherScheme: 0,
     crossOrigin: 0,
     unresolvable: 0,
-    total: links2.length
+    total: links3.length
   };
-  for (const link3 of links2) {
+  for (const link3 of links3) {
     switch (link3.class) {
       case "absolute":
         counts.absolute++;
@@ -44793,10 +44924,10 @@ function validateLlmsTxt(content3, url) {
   const hasSections = headingLines.length > 1;
   if (!hasSections)
     issues.push("No heading-delimited sections found");
-  const links2 = extractMarkdownLinks(content3);
-  if (links2.length === 0)
+  const links3 = extractMarkdownLinks(content3);
+  if (links3.length === 0)
     issues.push("No markdown links found");
-  return { url, hasH1, hasBlockquote, hasSections, linkCount: links2.length, issues };
+  return { url, hasH1, hasBlockquote, hasSections, linkCount: links3.length, issues };
 }
 async function checkLlmsTxtValid(ctx) {
   const existsResult = ctx.previousResults.get("llms-txt-exists");
@@ -44910,7 +45041,7 @@ async function fetchPage(ctx, url) {
   if (cached)
     return cached;
   const response = await ctx.http.fetch(url);
-  const { text: body, bytes } = response.body ? await response.body() : await response.text().then((text4) => ({ text: text4, bytes: Buffer.byteLength(text4, "utf8") }));
+  const { text: body, bytes } = response.body ? await response.body() : await response.text().then((text6) => ({ text: text6, bytes: Buffer.byteLength(text6, "utf8") }));
   const contentType = response.headers.get("content-type") ?? "";
   const isMarkdownType = contentType.includes("text/markdown") || contentType.includes("text/plain");
   const isHtml = !isMarkdownType && (contentType.includes("text/html") || looksLikeHtml(body));
@@ -45301,9 +45432,9 @@ async function getUrlsFromCachedLlmsTxtWithOmitted(ctx) {
     omittedTxtUrls: result.omittedTxtUrls
   };
 }
-function collectOriginalMdUrls(pages) {
+function collectOriginalMdUrls(pages2) {
   const map = {};
-  for (const p of pages) {
+  for (const p of pages2) {
     if (p.originalMdUrl && !(p.url in map)) {
       map[p.url] = p.originalMdUrl;
     }
@@ -45328,8 +45459,8 @@ function extractLinksFromLlmsTxtFiles(files, pattern) {
     }
   }
   for (const file of files) {
-    const links2 = extractMarkdownLinks(file.content);
-    for (const link3 of links2) {
+    const links3 = extractMarkdownLinks(file.content);
+    for (const link3 of links3) {
       if (link3.url.startsWith("http://") || link3.url.startsWith("https://")) {
         record2(link3.url);
       } else if (link3.url.startsWith("/")) {
@@ -45579,7 +45710,7 @@ function filterLocaleSitemaps(subSitemapUrls, preferredLocale) {
   }
   if (locales.size < 2)
     return subSitemapUrls;
-  const counts = new Map([...locales].map(([code, list3]) => [code, list3.length]));
+  const counts = new Map([...locales].map(([code, list4]) => [code, list4.length]));
   const matched = preferredLocale ? sameLanguageVariants(preferredLocale, counts) : [];
   const selected = matched.length > 0 ? matched : sameLanguageVariants("en", counts);
   const preferred = selected.flatMap((code) => locales.get(code) ?? []);
@@ -45722,14 +45853,14 @@ function deduplicateVersionedUrls(urls, preferredVersion) {
   }
   return result;
 }
-function warnOnNarrowPathPrefix(warnings, source, prefixPath, matchingUrls, examinedUrls) {
+function warnOnNarrowPathPrefix(warnings3, source, prefixPath, matchingUrls, examinedUrls) {
   if (prefixPath && examinedUrls > 0 && matchingUrls / examinedUrls < 0.01) {
-    warnings.push(`${source} path prefix "${prefixPath}" matched ${matchingUrls} of ${examinedUrls} examined same-site URLs (less than 1%); consider a broader base URL.`);
+    warnings3.push(`${source} path prefix "${prefixPath}" matched ${matchingUrls} of ${examinedUrls} examined same-site URLs (less than 1%); consider a broader base URL.`);
   }
 }
-async function fetchSitemap(ctx, sitemapUrl, warnings, budget) {
+async function fetchSitemap(ctx, sitemapUrl, warnings3, budget) {
   if (isGzipped(sitemapUrl)) {
-    warnings.push(`Skipped gzipped sitemap (not supported): ${sitemapUrl}`);
+    warnings3.push(`Skipped gzipped sitemap (not supported): ${sitemapUrl}`);
     return { urls: [], sitemapIndexUrls: [] };
   }
   try {
@@ -45750,7 +45881,7 @@ async function fetchSitemap(ctx, sitemapUrl, warnings, budget) {
     return { urls: [], sitemapIndexUrls: [] };
   }
 }
-async function getUrlsFromSitemap(ctx, warnings, opts = {}) {
+async function getUrlsFromSitemap(ctx, warnings3, opts = {}) {
   const { maxUrls = MAX_SITEMAP_URLS, originOverride, pathFilterBase, skipRefinement, deferRefinement } = opts;
   const sitemapUrls = opts.sitemapUrls ?? await discoverSitemapUrls(ctx, originOverride);
   const urls = [];
@@ -45764,12 +45895,12 @@ async function getUrlsFromSitemap(ctx, warnings, opts = {}) {
     if (!isGzipped(sitemapUrl)) {
       const limit = budget.fetches >= MAX_SITEMAP_FETCHES ? `fetch limit (${MAX_SITEMAP_FETCHES} documents)` : budget.bytes >= MAX_SITEMAP_BYTES ? `body byte limit (${MAX_SITEMAP_BYTES} bytes)` : null;
       if (limit) {
-        warnings.push(`Sitemap ${limit} reached; discovery results are partial.`);
+        warnings3.push(`Sitemap ${limit} reached; discovery results are partial.`);
         return null;
       }
       budget.fetches++;
     }
-    return fetchSitemap(ctx, sitemapUrl, warnings, budget);
+    return fetchSitemap(ctx, sitemapUrl, warnings3, budget);
   }
   const seen = /* @__PURE__ */ new Set();
   function shouldInclude(url) {
@@ -45824,7 +45955,7 @@ async function getUrlsFromSitemap(ctx, warnings, opts = {}) {
       }
     }
   }
-  warnOnNarrowPathPrefix(warnings, "Sitemap", prefixPath, matchingUrls, examinedUrls);
+  warnOnNarrowPathPrefix(warnings3, "Sitemap", prefixPath, matchingUrls, examinedUrls);
   if (skipRefinement || deferRefinement)
     return urls;
   const localeFiltered = filterLocalizedUrls(urls, ctx.options.preferredLocale ?? extractLocaleFromUrl(ctx.baseUrl));
@@ -45913,7 +46044,7 @@ function pathFilterBases(ctx) {
   return secondary === primary ? [primary] : [primary, secondary];
 }
 async function getPageUrls(ctx) {
-  const warnings = [];
+  const warnings3 = [];
   const sources = [];
   const locale = ctx.options.preferredLocale ?? extractLocaleFromUrl(ctx.baseUrl);
   const version2 = ctx.options.preferredVersion ?? extractVersionFromUrl(ctx.baseUrl);
@@ -45925,7 +46056,7 @@ async function getPageUrls(ctx) {
   }
   function scopeLlmsTxtUrls(urls) {
     const scoped = urls.filter((url) => filterPaths.some((p) => matchesPathPrefix(url, p)));
-    warnOnNarrowPathPrefix(warnings, "llms.txt", filterPaths[0], scoped.length, urls.length);
+    warnOnNarrowPathPrefix(warnings3, "llms.txt", filterPaths[0], scoped.length, urls.length);
     return scoped;
   }
   function filterOriginalMdUrls(map, keep) {
@@ -45951,9 +46082,9 @@ async function getPageUrls(ctx) {
     sources.push("llms-txt");
     const filteredOriginals = filterOriginalMdUrls(originalMdUrls, llmsTxtUrls);
     if (llmsTxtUrls.length >= ctx.options.maxLinksToTest) {
-      return { urls: llmsTxtUrls, warnings, sources, originalMdUrls: filteredOriginals };
+      return { urls: llmsTxtUrls, warnings: warnings3, sources, originalMdUrls: filteredOriginals };
     }
-    const sitemapUrls2 = await getUrlsFromSitemap(ctx, warnings, {
+    const sitemapUrls2 = await getUrlsFromSitemap(ctx, warnings3, {
       pathFilterBase: filterBases,
       deferRefinement: true
     });
@@ -45965,20 +46096,20 @@ async function getPageUrls(ctx) {
       const merged = refined.filter((url) => fromLlmsTxt.has(url) || sitemapAdditions++ < MAX_SITEMAP_URLS);
       return {
         urls: merged,
-        warnings,
+        warnings: warnings3,
         sources,
         originalMdUrls: filterOriginalMdUrls(originalMdUrls, merged)
       };
     }
-    return { urls: llmsTxtUrls, warnings, sources, originalMdUrls: filteredOriginals };
+    return { urls: llmsTxtUrls, warnings: warnings3, sources, originalMdUrls: filteredOriginals };
   }
-  const sitemapUrls = await getUrlsFromSitemap(ctx, warnings, { pathFilterBase: filterBases });
+  const sitemapUrls = await getUrlsFromSitemap(ctx, warnings3, { pathFilterBase: filterBases });
   if (sitemapUrls.length > 0) {
     sources.push("sitemap");
-    return { urls: sitemapUrls, warnings, sources };
+    return { urls: sitemapUrls, warnings: warnings3, sources };
   }
   sources.push("fallback");
-  return { urls: [ctx.baseUrl], warnings, sources };
+  return { urls: [ctx.baseUrl], warnings: warnings3, sources };
 }
 async function discoverAndSamplePages(ctx) {
   if (ctx._sampledPages)
@@ -46050,13 +46181,13 @@ async function discoverAndSamplePages(ctx) {
     }
   }
   const { urls, skipped, verified } = await takeExistingPages(ctx, ordered, max, discovery.originalMdUrls);
-  const warnings = [...discovery.warnings];
+  const warnings3 = [...discovery.warnings];
   if (skipped.length > 0) {
     let warning = `Skipped ${skipped.length} llms.txt .md link(s) with no HTML page (markdown-only files such as ${skipped[0]})`;
     if (skipped.length >= 3 && skipped.length * 2 >= verified) {
       warning += "; if the site serves real filenames, set --url-path-pattern";
     }
-    warnings.push(warning);
+    warnings3.push(warning);
   }
   if (urls.length === 0)
     urls.push(ctx.baseUrl);
@@ -46075,7 +46206,7 @@ async function discoverAndSamplePages(ctx) {
     urls,
     totalPages,
     sampled,
-    warnings,
+    warnings: warnings3,
     sources: discovery.sources,
     originalMdUrls
   };
@@ -46125,8 +46256,8 @@ async function checkLlmsTxtLinksResolve(ctx) {
   }
   const allLinks = /* @__PURE__ */ new Map();
   for (const file of discovered) {
-    const links2 = extractMarkdownLinks(file.content);
-    for (const link3 of links2) {
+    const links3 = extractMarkdownLinks(file.content);
+    for (const link3 of links3) {
       if (link3.url.startsWith("http://") || link3.url.startsWith("https://")) {
         allLinks.set(link3.url, file.url);
       }
@@ -46337,8 +46468,8 @@ async function checkLlmsTxtLinksMarkdown(ctx) {
   }
   const allExtractedUrls = /* @__PURE__ */ new Set();
   for (const file of discovered) {
-    const links2 = extractMarkdownLinks(file.content);
-    for (const link3 of links2) {
+    const links3 = extractMarkdownLinks(file.content);
+    for (const link3 of links3) {
       if (link3.url.startsWith("http://") || link3.url.startsWith("https://")) {
         allExtractedUrls.add(link3.url);
       }
@@ -46555,8 +46686,8 @@ function searchHtmlContent(content3) {
 }
 async function check(ctx) {
   const id = "llms-txt-directive-html";
-  const category = "content-discoverability";
-  const { urls: pageUrls, totalPages, sampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "content-discoverability";
+  const { urls: pageUrls, totalPages, sampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -46569,12 +46700,12 @@ async function check(ctx) {
           return { url: htmlUrl, found: false, error: `HTTP ${response.status}` };
         }
         const contentType = response.headers.get("content-type") ?? "";
-        const text4 = await response.text();
-        const isHtml = contentType.includes("text/html") || text4.trimStart().startsWith("<");
+        const text6 = await response.text();
+        const isHtml = contentType.includes("text/html") || text6.trimStart().startsWith("<");
         if (!isHtml) {
           return { url: htmlUrl, found: false };
         }
-        const searchable = extractSearchableBody(text4);
+        const searchable = extractSearchableBody(text6);
         const hit = searchHtmlContent(searchable);
         if (hit) {
           const positionPercent = searchable.length > 0 ? hit.position / searchable.length : 0;
@@ -46604,7 +46735,7 @@ async function check(ctx) {
   if (tested.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not test any pages${fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : ""}`,
       details: {
@@ -46613,7 +46744,7 @@ async function check(ctx) {
         sampled,
         fetchErrors,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -46621,24 +46752,24 @@ async function check(ctx) {
   const buried = found.filter((r) => (r.positionPercent ?? 0) > DEEP_THRESHOLD);
   let status;
   let message;
-  const pageLabel = sampled ? "sampled pages" : "pages";
+  const pageLabel2 = sampled ? "sampled pages" : "pages";
   const suffix = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
   if (found.length === 0) {
     status = "fail";
-    message = `No llms.txt directive found in HTML of any of ${tested.length} ${pageLabel}${suffix}`;
+    message = `No llms.txt directive found in HTML of any of ${tested.length} ${pageLabel2}${suffix}`;
   } else if (buried.length > 0 && nearTop.length === 0) {
     status = "warn";
-    message = `llms.txt directive found in HTML of ${found.length} of ${tested.length} ${pageLabel}, but buried deep in the page (past ${Math.round(DEEP_THRESHOLD * 100)}%)${suffix}`;
+    message = `llms.txt directive found in HTML of ${found.length} of ${tested.length} ${pageLabel2}, but buried deep in the page (past ${Math.round(DEEP_THRESHOLD * 100)}%)${suffix}`;
   } else if (notFound.length > 0) {
     status = "warn";
-    message = `llms.txt directive found in HTML of ${found.length} of ${tested.length} ${pageLabel} (${notFound.length} missing)${suffix}`;
+    message = `llms.txt directive found in HTML of ${found.length} of ${tested.length} ${pageLabel2} (${notFound.length} missing)${suffix}`;
   } else {
     status = "pass";
-    message = `llms.txt directive found in HTML of all ${tested.length} ${pageLabel}${nearTop.length > 0 ? ", near the top of content" : ""}${suffix}`;
+    message = `llms.txt directive found in HTML of all ${tested.length} ${pageLabel2}${nearTop.length > 0 ? ", near the top of content" : ""}${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status,
     message,
     details: {
@@ -46651,7 +46782,7 @@ async function check(ctx) {
       buriedCount: buried.length,
       fetchErrors,
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -46697,9 +46828,9 @@ async function fetchMarkdown(ctx, pageUrl) {
       const response = await ctx.http.fetch(mdUrl);
       if (!response.ok)
         continue;
-      const text4 = await response.text();
-      if (looksLikeMarkdown(text4)) {
-        return { text: text4, url: mdUrl };
+      const text6 = await response.text();
+      if (looksLikeMarkdown(text6)) {
+        return { text: text6, url: mdUrl };
       }
     } catch {
       continue;
@@ -46712,9 +46843,9 @@ async function fetchMarkdown(ctx, pageUrl) {
     if (response.ok) {
       const contentType = response.headers.get("content-type") ?? "";
       if (contentType.includes("text/markdown")) {
-        const text4 = await response.text();
-        if (text4.trim().length > 0) {
-          return { text: text4, url: htmlUrl };
+        const text6 = await response.text();
+        if (text6.trim().length > 0) {
+          return { text: text6, url: htmlUrl };
         }
       }
     }
@@ -46724,8 +46855,8 @@ async function fetchMarkdown(ctx, pageUrl) {
 }
 async function check2(ctx) {
   const id = "llms-txt-directive-md";
-  const category = "content-discoverability";
-  const { urls: pageUrls, totalPages, sampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "content-discoverability";
+  const { urls: pageUrls, totalPages, sampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -46758,7 +46889,7 @@ async function check2(ctx) {
   if (tested.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch markdown for any of ${results.length} pages${fetchErrors > 0 ? `; ${fetchErrors} had no markdown version` : ""}`,
       details: {
@@ -46767,7 +46898,7 @@ async function check2(ctx) {
         sampled,
         fetchErrors,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -46775,24 +46906,24 @@ async function check2(ctx) {
   const buried = found.filter((r) => (r.positionPercent ?? 0) > DEEP_THRESHOLD2);
   let status;
   let message;
-  const pageLabel = sampled ? "sampled pages" : "pages";
+  const pageLabel2 = sampled ? "sampled pages" : "pages";
   const suffix = fetchErrors > 0 ? `; ${fetchErrors} had no markdown version` : "";
   if (found.length === 0) {
     status = "fail";
-    message = `No llms.txt directive found in markdown of any of ${tested.length} ${pageLabel}${suffix}`;
+    message = `No llms.txt directive found in markdown of any of ${tested.length} ${pageLabel2}${suffix}`;
   } else if (buried.length > 0 && nearTop.length === 0) {
     status = "warn";
-    message = `llms.txt directive found in markdown of ${found.length} of ${tested.length} ${pageLabel}, but buried deep in the page (past ${Math.round(DEEP_THRESHOLD2 * 100)}%)${suffix}`;
+    message = `llms.txt directive found in markdown of ${found.length} of ${tested.length} ${pageLabel2}, but buried deep in the page (past ${Math.round(DEEP_THRESHOLD2 * 100)}%)${suffix}`;
   } else if (notFound.length > 0) {
     status = "warn";
-    message = `llms.txt directive found in markdown of ${found.length} of ${tested.length} ${pageLabel} (${notFound.length} missing)${suffix}`;
+    message = `llms.txt directive found in markdown of ${found.length} of ${tested.length} ${pageLabel2} (${notFound.length} missing)${suffix}`;
   } else {
     status = "pass";
-    message = `llms.txt directive found in markdown of all ${tested.length} ${pageLabel}${nearTop.length > 0 ? ", near the top of content" : ""}${suffix}`;
+    message = `llms.txt directive found in markdown of all ${tested.length} ${pageLabel2}${nearTop.length > 0 ? ", near the top of content" : ""}${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status,
     message,
     details: {
@@ -46805,7 +46936,7 @@ async function check2(ctx) {
       buriedCount: buried.length,
       fetchErrors,
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -46862,8 +46993,8 @@ function orderCandidates(candidates, preference) {
 }
 async function check3(ctx) {
   const id = "markdown-url-support";
-  const category = "markdown-availability";
-  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings, originalMdUrls } = await discoverAndSamplePages(ctx);
+  const category2 = "markdown-availability";
+  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings: warnings3, originalMdUrls } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   let mdFormPreference = null;
@@ -46947,7 +47078,7 @@ async function check3(ctx) {
   const supportRate = testedResults.length > 0 ? Math.round(mdSupported / testedResults.length * 100) : 0;
   const fetchErrors = testedResults.filter((r) => r.error).length;
   const rateLimited = testedResults.filter((r) => r.status === 429).length;
-  const pageLabel = wasSampled ? "sampled pages" : "pages";
+  const pageLabel2 = wasSampled ? "sampled pages" : "pages";
   const suffix = (fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "") + (rateLimited > 0 ? `; ${rateLimited} rate-limited (HTTP 429)` : "");
   const details2 = {
     totalPages,
@@ -46960,31 +47091,31 @@ async function check3(ctx) {
     fetchErrors,
     rateLimited,
     pageResults: results,
-    discoveryWarnings: warnings
+    discoveryWarnings: warnings3
   };
   if (supportRate >= 90) {
     return {
       id,
-      category,
+      category: category2,
       status: "pass",
-      message: `${mdSupported}/${testedResults.length} ${pageLabel} support .md URLs (${supportRate}%)${suffix}`,
+      message: `${mdSupported}/${testedResults.length} ${pageLabel2} support .md URLs (${supportRate}%)${suffix}`,
       details: details2
     };
   }
   if (mdSupported > 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "warn",
-      message: `${mdSupported}/${testedResults.length} ${pageLabel} support .md URLs (${supportRate}%); inconsistent support${suffix}`,
+      message: `${mdSupported}/${testedResults.length} ${pageLabel2} support .md URLs (${supportRate}%); inconsistent support${suffix}`,
       details: details2
     };
   }
   return {
     id,
-    category,
+    category: category2,
     status: "fail",
-    message: `No ${pageLabel} support .md URLs (0/${testedResults.length} tested)${suffix}`,
+    message: `No ${pageLabel2} support .md URLs (0/${testedResults.length} tested)${suffix}`,
     details: details2
   };
 }
@@ -47012,8 +47143,8 @@ function isSoft404Body(body) {
 // node_modules/afdocs/dist/checks/markdown-availability/content-negotiation.js
 async function check4(ctx) {
   const id = "content-negotiation";
-  const category = "markdown-availability";
-  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "markdown-availability";
+  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -47092,7 +47223,7 @@ async function check4(ctx) {
   const negotiationRate = testedResults.length > 0 ? Math.round(markdownWithCorrectType / testedResults.length * 100) : 0;
   const fetchErrors = testedResults.filter((r) => r.error).length;
   const rateLimited = testedResults.filter((r) => r.status === 429).length;
-  const pageLabel = wasSampled ? "sampled pages" : "pages";
+  const pageLabel2 = wasSampled ? "sampled pages" : "pages";
   const suffix = (fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "") + (rateLimited > 0 ? `; ${rateLimited} rate-limited (HTTP 429)` : "") + (softErrorCount > 0 ? `; ${softErrorCount} returned error pages` : "") + (normalizedCount > 0 ? `; ${normalizedCount} .md URLs normalized` : "");
   const details2 = {
     totalPages,
@@ -47108,21 +47239,21 @@ async function check4(ctx) {
     fetchErrors,
     rateLimited,
     pageResults: results,
-    discoveryWarnings: warnings
+    discoveryWarnings: warnings3
   };
   if (negotiationRate >= 90) {
     return {
       id,
-      category,
+      category: category2,
       status: "pass",
-      message: `${markdownWithCorrectType}/${testedResults.length} ${pageLabel} support content negotiation (${negotiationRate}%)${suffix}`,
+      message: `${markdownWithCorrectType}/${testedResults.length} ${pageLabel2} support content negotiation (${negotiationRate}%)${suffix}`,
       details: details2
     };
   }
   if (markdownWithCorrectType > 0 || markdownWithWrongType > 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "warn",
       message: `Content negotiation partially supported: ${markdownWithCorrectType} correct type, ${markdownWithWrongType} wrong type, ${htmlOnly} HTML only${suffix}`,
       details: details2
@@ -47130,9 +47261,9 @@ async function check4(ctx) {
   }
   return {
     id,
-    category,
+    category: category2,
     status: "fail",
-    message: `Server ignores Accept: text/markdown header (0/${testedResults.length} ${pageLabel} return markdown)${suffix}`,
+    message: `Server ignores Accept: text/markdown header (0/${testedResults.length} ${pageLabel2} return markdown)${suffix}`,
     details: details2
   };
 }
@@ -47164,8 +47295,8 @@ function worstStatus(statuses) {
 }
 async function check5(ctx) {
   const id = "rendering-strategy";
-  const category = "page-size";
-  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "page-size";
+  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -47219,7 +47350,7 @@ async function check5(ctx) {
     const suffix = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch any pages to analyze${suffix}`,
       details: {
@@ -47228,7 +47359,7 @@ async function check5(ctx) {
         sampled: wasSampled,
         fetchErrors,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -47236,26 +47367,26 @@ async function check5(ctx) {
   const sparse = successful.filter((r) => r.status === "warn");
   const ok2 = successful.filter((r) => r.status === "pass");
   const overallStatus = worstStatus(successful.map((r) => r.status));
-  const pageLabel = wasSampled ? "sampled pages" : "pages";
+  const pageLabel2 = wasSampled ? "sampled pages" : "pages";
   const firstShell = spaShells[0];
   const frameworkHint = firstShell?.analysis.spaMarker ? ` (${firstShell.analysis.spaMarker.replace('id="', "").replace('"', "")} detected)` : "";
   let message;
   if (overallStatus === "pass") {
-    message = `All ${successful.length} ${pageLabel} contain server-rendered content`;
+    message = `All ${successful.length} ${pageLabel2} contain server-rendered content`;
   } else if (spaShells.length > 0) {
-    message = `${spaShells.length} of ${successful.length} ${pageLabel} appear to be client-side rendered SPA shells${frameworkHint}; agents using HTTP fetches will see no content`;
+    message = `${spaShells.length} of ${successful.length} ${pageLabel2} appear to be client-side rendered SPA shells${frameworkHint}; agents using HTTP fetches will see no content`;
     if (sparse.length > 0) {
       message += `; ${sparse.length} more have page structure but little substantive content`;
     }
   } else {
-    message = `${sparse.length} of ${successful.length} ${pageLabel} have server-rendered page structure but little substantive content; agents will see headings and navigation but not the page's actual documentation`;
+    message = `${sparse.length} of ${successful.length} ${pageLabel2} have server-rendered page structure but little substantive content; agents will see headings and navigation but not the page's actual documentation`;
   }
   if (fetchErrors > 0) {
     message += `; ${fetchErrors} failed to fetch`;
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -47267,7 +47398,7 @@ async function check5(ctx) {
       spaShells: spaShells.length,
       fetchErrors,
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -47294,11 +47425,11 @@ async function getMarkdownContent(ctx) {
   return { mode: "standalone", pages: [...fetchedPages, ...llmsTxtPages] };
 }
 function collectCachedPages(ctx) {
-  const pages = [];
+  const pages2 = [];
   for (const [url, cached] of ctx.pageCache) {
     if (cached.markdown?.content) {
       const { content: content3, source, mdUrl, linkHeader } = cached.markdown;
-      pages.push({
+      pages2.push({
         url,
         content: content3,
         source,
@@ -47307,21 +47438,21 @@ function collectCachedPages(ctx) {
       });
     }
   }
-  return pages;
+  return pages2;
 }
 function collectLlmsTxtContent(ctx) {
   const existsResult = ctx.previousResults.get("llms-txt-exists");
   const discovered = existsResult?.details?.discoveredFiles ?? [];
-  const pages = [];
+  const pages2 = [];
   for (const file of discovered) {
     if (file.content) {
-      pages.push({ url: file.url, content: file.content, source: "llms-txt" });
+      pages2.push({ url: file.url, content: file.content, source: "llms-txt" });
     }
   }
-  return pages;
+  return pages2;
 }
 async function fetchMarkdownPages(ctx) {
-  const pages = [];
+  const pages2 = [];
   const { urls: pageUrls } = await discoverAndSamplePages(ctx);
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -47370,17 +47501,17 @@ async function fetchMarkdownPages(ctx) {
     }));
     for (const r of batchResults) {
       if (r)
-        pages.push(r);
+        pages2.push(r);
     }
   }
-  return pages;
+  return pages2;
 }
 async function fetchLlmsTxtLinkedMarkdown(ctx) {
   if (ctx._llmsTxtLinkedMarkdown)
     return ctx._llmsTxtLinkedMarkdown;
-  const pages = await fetchLlmsTxtLinkedMarkdownUncached(ctx);
-  ctx._llmsTxtLinkedMarkdown = pages;
-  return pages;
+  const pages2 = await fetchLlmsTxtLinkedMarkdownUncached(ctx);
+  ctx._llmsTxtLinkedMarkdown = pages2;
+  return pages2;
 }
 async function fetchLlmsTxtLinkedMarkdownUncached(ctx) {
   const existsResult = ctx.previousResults.get("llms-txt-exists");
@@ -47407,7 +47538,7 @@ async function fetchLlmsTxtLinkedMarkdownUncached(ctx) {
     ...scoped.filter((url) => hasMdExtension(url)),
     ...scoped.filter((url) => !hasMdExtension(url))
   ].slice(0, ctx.options.maxLinksToTest);
-  const pages = [];
+  const pages2 = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < candidates.length; i += concurrency) {
     const batch = candidates.slice(i, i + concurrency);
@@ -47435,10 +47566,10 @@ async function fetchLlmsTxtLinkedMarkdownUncached(ctx) {
     }));
     for (const page of batchResults) {
       if (page)
-        pages.push(page);
+        pages2.push(page);
     }
   }
-  return pages;
+  return pages2;
 }
 
 // node_modules/afdocs/dist/checks/page-size/page-size-markdown.js
@@ -47463,20 +47594,20 @@ function formatSize(chars) {
 }
 async function check6(ctx) {
   const id = "page-size-markdown";
-  const category = "page-size";
+  const category2 = "page-size";
   const { pass: passThreshold, fail: failThreshold } = ctx.options.thresholds;
   const mdResult = await getMarkdownContent(ctx);
   if (mdResult.mode === "cached" && !mdResult.depPassed) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "Site does not serve markdown; skipping markdown size check"
     };
   }
   if (mdResult.pages.length === 0) {
     const hint = mdResult.mode === "standalone" ? "No markdown content found; skipping size check" : "No cached markdown pages available to measure";
-    return { id, category, status: "skip", message: hint };
+    return { id, category: category2, status: "skip", message: hint };
   }
   const mdUrlMap = /* @__PURE__ */ new Map();
   const mdUrlResult = ctx.previousResults.get("markdown-url-support");
@@ -47499,7 +47630,7 @@ async function check6(ctx) {
     };
   });
   if (pageResults.length === 0) {
-    return { id, category, status: "skip", message: "No markdown pages available to measure" };
+    return { id, category: category2, status: "skip", message: "No markdown pages available to measure" };
   }
   const sizes = pageResults.map((r) => r.characters).sort((a, b) => a - b);
   const median2 = sizes[Math.floor(sizes.length / 2)];
@@ -47509,18 +47640,18 @@ async function check6(ctx) {
   const failBucket = pageResults.filter((r) => r.status === "fail").length;
   const overallStatus = worstStatus2(pageResults.map((r) => r.status));
   const sampled = mdResult.mode === "standalone";
-  const pageLabel = sampled ? "sampled pages" : "pages";
+  const pageLabel2 = sampled ? "sampled pages" : "pages";
   let message;
   if (overallStatus === "pass") {
-    message = `All ${pageResults.length} ${pageLabel} under ${formatSize(passThreshold)} chars (median ${formatSize(median2)}, max ${formatSize(max)})`;
+    message = `All ${pageResults.length} ${pageLabel2} under ${formatSize(passThreshold)} chars (median ${formatSize(median2)}, max ${formatSize(max)})`;
   } else if (overallStatus === "warn") {
-    message = `${warnBucket} of ${pageResults.length} ${pageLabel} between ${formatSize(passThreshold)}\u2013${formatSize(failThreshold)} chars (max ${formatSize(max)})`;
+    message = `${warnBucket} of ${pageResults.length} ${pageLabel2} between ${formatSize(passThreshold)}\u2013${formatSize(failThreshold)} chars (max ${formatSize(max)})`;
   } else {
-    message = `${failBucket} of ${pageResults.length} ${pageLabel} exceed ${formatSize(failThreshold)} chars (max ${formatSize(max)})`;
+    message = `${failBucket} of ${pageResults.length} ${pageLabel2} exceed ${formatSize(failThreshold)} chars (max ${formatSize(max)})`;
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -47554,14 +47685,14 @@ function htmlToMarkdown(html) {
   for (const el of root.querySelectorAll("script, style")) {
     el.remove();
   }
-  for (const table2 of root.querySelectorAll("table")) {
-    if (table2.querySelector("tr"))
+  for (const table3 of root.querySelectorAll("table")) {
+    if (table3.querySelector("tr"))
       continue;
-    const caption = table2.querySelector("caption");
+    const caption = table3.querySelector("caption");
     if (caption && caption.text.trim() !== "") {
-      table2.insertAdjacentHTML("beforebegin", `<p>${caption.innerHTML}</p>`);
+      table3.insertAdjacentHTML("beforebegin", `<p>${caption.innerHTML}</p>`);
     }
-    table2.remove();
+    table3.remove();
   }
   const turndown = new import_turndown.default();
   turndown.use(import_turndown_plugin_gfm.tables);
@@ -47590,9 +47721,9 @@ function formatSize2(chars) {
 }
 async function check7(ctx) {
   const id = "page-size-html";
-  const category = "page-size";
+  const category2 = "page-size";
   const { pass: passThreshold, fail: failThreshold } = ctx.options.thresholds;
-  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings } = await discoverAndSamplePages(ctx);
+  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -47632,7 +47763,7 @@ async function check7(ctx) {
     const suffix2 = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch any pages to measure${suffix2}`,
       details: {
@@ -47642,7 +47773,7 @@ async function check7(ctx) {
         fetchErrors,
         rateLimited,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -47654,22 +47785,22 @@ async function check7(ctx) {
   const maxHtml = htmlSizes[htmlSizes.length - 1];
   const avgRatio = Math.round(successful.reduce((sum, r) => sum + r.conversionRatio, 0) / successful.length);
   const overallStatus = worstStatus3(successful.map((r) => r.status));
-  const pageLabel = wasSampled ? "sampled pages" : "pages";
+  const pageLabel2 = wasSampled ? "sampled pages" : "pages";
   const passBucket = successful.filter((r) => r.status === "pass").length;
   const warnBucket = successful.filter((r) => r.status === "warn").length;
   const failBucket = successful.filter((r) => r.status === "fail").length;
   const suffix = (fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "") + (rateLimited > 0 ? `; ${rateLimited} rate-limited (HTTP 429)` : "");
   let message;
   if (overallStatus === "pass") {
-    message = `All ${successful.length} ${pageLabel} under ${formatSize2(passThreshold)} chars (median ${formatSize2(medianHtml)} HTML \u2192 ${formatSize2(median2)} markdown (${avgRatio}% boilerplate))${suffix}`;
+    message = `All ${successful.length} ${pageLabel2} under ${formatSize2(passThreshold)} chars (median ${formatSize2(medianHtml)} HTML \u2192 ${formatSize2(median2)} markdown (${avgRatio}% boilerplate))${suffix}`;
   } else if (overallStatus === "warn") {
-    message = `${warnBucket} of ${successful.length} ${pageLabel} convert to ${formatSize2(passThreshold)}\u2013${formatSize2(failThreshold)} chars (max ${formatSize2(maxHtml)} HTML \u2192 ${formatSize2(max)} markdown (${avgRatio}% boilerplate))${suffix}`;
+    message = `${warnBucket} of ${successful.length} ${pageLabel2} convert to ${formatSize2(passThreshold)}\u2013${formatSize2(failThreshold)} chars (max ${formatSize2(maxHtml)} HTML \u2192 ${formatSize2(max)} markdown (${avgRatio}% boilerplate))${suffix}`;
   } else {
-    message = `${failBucket} of ${successful.length} ${pageLabel} convert to over ${formatSize2(failThreshold)} chars (max ${formatSize2(maxHtml)} HTML \u2192 ${formatSize2(max)} markdown (${avgRatio}% boilerplate))${suffix}`;
+    message = `${failBucket} of ${successful.length} ${pageLabel2} convert to over ${formatSize2(failThreshold)} chars (max ${formatSize2(maxHtml)} HTML \u2192 ${formatSize2(max)} markdown (${avgRatio}% boilerplate))${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -47686,7 +47817,7 @@ async function check7(ctx) {
       rateLimited,
       thresholds: { pass: passThreshold, fail: failThreshold },
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -47735,8 +47866,8 @@ function median(sorted) {
 function priorContentSizes(ctx) {
   const sizes = /* @__PURE__ */ new Map();
   const prior = ctx.previousResults.get("page-size-html");
-  const pages = prior?.details?.pageResults;
-  for (const p of pages ?? []) {
+  const pages2 = prior?.details?.pageResults;
+  for (const p of pages2 ?? []) {
     if (!p.error && typeof p.convertedCharacters === "number") {
       sizes.set(p.url, p.convertedCharacters);
     }
@@ -47745,9 +47876,9 @@ function priorContentSizes(ctx) {
 }
 async function check8(ctx) {
   const id = "page-size-transfer";
-  const category = "page-size";
+  const category2 = "page-size";
   const { pass: passThreshold, fail: failThreshold } = ctx.options.transferThresholds;
-  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings } = await discoverAndSamplePages(ctx);
+  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const knownContentSizes = priorContentSizes(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
@@ -47786,7 +47917,7 @@ async function check8(ctx) {
     const suffix2 = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch any pages to measure${suffix2}`,
       details: {
@@ -47796,7 +47927,7 @@ async function check8(ctx) {
         fetchErrors,
         rateLimited,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -47808,7 +47939,7 @@ async function check8(ctx) {
   const ratios = successful.map((r) => r.ratio).filter((r) => r !== void 0);
   const maxRatio = ratios.length > 0 ? Math.max(...ratios) : void 0;
   const overallStatus = worstStatus4(successful.map((r) => r.status));
-  const pageLabel = wasSampled ? "sampled pages" : "pages";
+  const pageLabel2 = wasSampled ? "sampled pages" : "pages";
   const passBucket = successful.filter((r) => r.status === "pass").length;
   const warnBucket = successful.filter((r) => r.status === "warn").length;
   const failBucket = successful.filter((r) => r.status === "fail").length;
@@ -47819,17 +47950,17 @@ async function check8(ctx) {
   let message;
   if (overallStatus === "pass") {
     const typical = describeTransfer(medianPage.servedBytes, medianPage.contentCharacters, medianPage.ratio);
-    message = `All ${successful.length} ${pageLabel} serve under ${formatBytes(passThreshold)} (median ${typical})${suffix}`;
+    message = `All ${successful.length} ${pageLabel2} serve under ${formatBytes(passThreshold)} (median ${typical})${suffix}`;
   } else if (overallStatus === "warn") {
     const worst = describeTransfer(largest.servedBytes, largest.contentCharacters, largest.ratio);
-    message = `${warnBucket} of ${successful.length} ${pageLabel} serve ${formatBytes(passThreshold)}\u2013${formatBytes(failThreshold)} (max ${worst})${suffix}`;
+    message = `${warnBucket} of ${successful.length} ${pageLabel2} serve ${formatBytes(passThreshold)}\u2013${formatBytes(failThreshold)} (max ${worst})${suffix}`;
   } else {
     const worst = describeTransfer(largest.servedBytes, largest.contentCharacters, largest.ratio);
-    message = `${failBucket} of ${successful.length} ${pageLabel} serve over ${formatBytes(failThreshold)} (max ${worst})${suffix}`;
+    message = `${failBucket} of ${successful.length} ${pageLabel2} serve over ${formatBytes(failThreshold)} (max ${worst})${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -47848,7 +47979,7 @@ async function check8(ctx) {
       rateLimited,
       thresholds: { pass: passThreshold, fail: failThreshold },
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -47867,10 +47998,10 @@ var INLINE_SCRIPT_MIN_LENGTH = 200;
 var INLINE_SCRIPT_TOKENS = /function\s*\(|=>\s*\{|document\.|window\.|localStorage|\.addEventListener|\.getElementById|\.querySelector|\.setAttribute|self\.\\/;
 var NAV_MAX_LENGTH = 40;
 function linkDensity(line) {
-  const links2 = line.match(/\[[^\]]+\]\([^)]+\)/g);
-  if (!links2)
+  const links3 = line.match(/\[[^\]]+\]\([^)]+\)/g);
+  if (!links3)
     return 0;
-  return links2.join("").length / line.length;
+  return links3.join("").length / line.length;
 }
 function isBoilerplateLine(line) {
   if (CSS_PATTERN.test(line))
@@ -47979,8 +48110,8 @@ function worstStatus5(statuses) {
 }
 async function check9(ctx) {
   const id = "content-start-position";
-  const category = "page-size";
-  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "page-size";
+  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -48017,7 +48148,7 @@ async function check9(ctx) {
   if (successful.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch any pages to analyze${fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : ""}`,
       details: {
@@ -48026,7 +48157,7 @@ async function check9(ctx) {
         sampled: wasSampled,
         fetchErrors,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -48034,22 +48165,22 @@ async function check9(ctx) {
   const medianPercent = percents.sort((a, b) => a - b)[Math.floor(percents.length / 2)];
   const maxPercent = Math.max(...percents);
   const overallStatus = worstStatus5(successful.map((r) => r.status));
-  const pageLabel = wasSampled ? "sampled pages" : "pages";
+  const pageLabel2 = wasSampled ? "sampled pages" : "pages";
   const passBucket = successful.filter((r) => r.status === "pass").length;
   const warnBucket = successful.filter((r) => r.status === "warn").length;
   const failBucket = successful.filter((r) => r.status === "fail").length;
   const suffix = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
   let message;
   if (overallStatus === "pass") {
-    message = `Content starts within first 10% on all ${successful.length} ${pageLabel} (median ${medianPercent}%)${suffix}`;
+    message = `Content starts within first 10% on all ${successful.length} ${pageLabel2} (median ${medianPercent}%)${suffix}`;
   } else if (overallStatus === "warn") {
-    message = `${warnBucket} of ${successful.length} ${pageLabel} have content starting at 10\u201350% (worst ${maxPercent}%)${suffix}`;
+    message = `${warnBucket} of ${successful.length} ${pageLabel2} have content starting at 10\u201350% (worst ${maxPercent}%)${suffix}`;
   } else {
-    message = `${failBucket} of ${successful.length} ${pageLabel} have content starting past 50% (worst ${maxPercent}%)${suffix}`;
+    message = `${failBucket} of ${successful.length} ${pageLabel2} have content starting past 50% (worst ${maxPercent}%)${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -48063,7 +48194,7 @@ async function check9(ctx) {
       failBucket,
       fetchErrors,
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -48109,7 +48240,7 @@ function paginationContent(content3) {
       return;
     }
     if (node2.type === "paragraph" || node2.type === "heading" || node2.type === "tableCell") {
-      const text4 = Array(end - start).fill(" ");
+      const text6 = Array(end - start).fill(" ");
       const inline2 = (child) => {
         const childStart = child.position?.start.offset;
         const childEnd = child.position?.end.offset;
@@ -48118,18 +48249,18 @@ function paginationContent(content3) {
         if (child.type === "text") {
           const source = content3.slice(childStart, childEnd).replace(/(\r?\n)[ \t]*(?:>[ \t]*)+/g, (prefix) => prefix.replace(/[^\r\n]/g, " "));
           for (let index2 = 0; index2 < source.length; index2++) {
-            text4[childStart - start + index2] = source[index2];
+            text6[childStart - start + index2] = source[index2];
           }
         } else if ("children" in child) {
           for (const descendant of child.children)
             inline2(descendant);
         } else if (child.type !== "break") {
-          text4.fill("\0", childStart - start, childEnd - start);
+          text6.fill("\0", childStart - start, childEnd - start);
         }
       };
       for (const child of node2.children)
         inline2(child);
-      textBlocks.push({ offset: start, text: text4.join("") });
+      textBlocks.push({ offset: start, text: text6.join("") });
     }
     if ("children" in node2) {
       for (const child of node2.children)
@@ -48149,8 +48280,8 @@ function safeDecode(value) {
 function parseCount(raw) {
   return Number(raw.replace(/,/g, ""));
 }
-function shorten3(text4) {
-  const flat = text4.replace(/\s+/g, " ").trim();
+function shorten2(text6) {
+  const flat = text6.replace(/\s+/g, " ").trim();
   return flat.length > MAX_SIGNAL_TEXT ? `${flat.slice(0, MAX_SIGNAL_TEXT - 1)}\u2026` : flat;
 }
 function isAbsoluteUrl(url) {
@@ -48215,7 +48346,7 @@ function sameDocumentDifferentQuery(resolved, ...bases) {
   }
 }
 function collectLinks(content3) {
-  const links2 = [];
+  const links3 = [];
   const { links: raw, blanked } = scanRawLinks(content3);
   const chars = blanked.split("");
   for (const link3 of raw) {
@@ -48225,13 +48356,13 @@ function collectLinks(content3) {
     }
     if (link3.isImage)
       continue;
-    links2.push({ text: link3.text, url: link3.destination.trim(), offset: link3.offset });
+    links3.push({ text: link3.text, url: link3.destination.trim(), offset: link3.offset });
   }
   const remainder = chars.join("").replace(BARE_URL, (m, offset) => {
-    links2.push({ text: "", url: m.replace(/[.,;:!?]+$/, ""), offset });
+    links3.push({ text: "", url: m.replace(/[.,;:!?]+$/, ""), offset });
     return m.replace(/[^\n]/g, " ");
   });
-  return { links: links2, remainder };
+  return { links: links3, remainder };
 }
 function parseLinkHeaderNext(header) {
   if (!header)
@@ -48255,7 +48386,7 @@ function detectPagination(content3, options) {
   const signals = [];
   const candidates = [];
   const { textBlocks, visibleContent } = paginationContent(content3);
-  const { links: links2, remainder } = collectLinks(visibleContent);
+  const { links: links3, remainder } = collectLinks(visibleContent);
   const addCandidate = (url, offset) => {
     candidates.push({
       url,
@@ -48265,7 +48396,7 @@ function detectPagination(content3, options) {
       offset
     });
   };
-  for (const link3 of links2) {
+  for (const link3 of links3) {
     const resolved = resolveUrl(link3.url, baseUrl);
     const explicitNext = EXPLICIT_NEXT_TEXT.test(link3.text);
     const genericNext = !explicitNext && GENERIC_NEXT_TEXT.test(link3.text);
@@ -48274,7 +48405,7 @@ function detectPagination(content3, options) {
     if (explicitNext && onThisSite) {
       signals.push({
         type: "next-link",
-        text: shorten3(link3.text),
+        text: shorten2(link3.text),
         url: link3.url,
         offset: link3.offset
       });
@@ -48284,7 +48415,7 @@ function detectPagination(content3, options) {
     if (genericNext && onThisSite && resolved !== null && (pagedShape || sameDocumentDifferentQuery(resolved, ...bases))) {
       signals.push({
         type: "next-link",
-        text: shorten3(link3.text),
+        text: shorten2(link3.text),
         url: link3.url,
         offset: link3.offset
       });
@@ -48294,7 +48425,7 @@ function detectPagination(content3, options) {
     if (pagedShape && onThisSite && pointsToLaterWindow(link3.url)) {
       signals.push({
         type: "pagination-param",
-        text: shorten3(link3.text || link3.url),
+        text: shorten2(link3.text || link3.url),
         url: link3.url,
         offset: link3.offset
       });
@@ -48308,7 +48439,7 @@ function detectPagination(content3, options) {
     const offset = pathMatch.index + pathMatch[0].indexOf(pathMatch[1]);
     if (!pointsToLaterWindow(url))
       continue;
-    signals.push({ type: "pagination-param", text: shorten3(url), url, offset });
+    signals.push({ type: "pagination-param", text: shorten2(url), url, offset });
     addCandidate(url, offset);
   }
   const phraseSpans = [];
@@ -48328,7 +48459,7 @@ function detectPagination(content3, options) {
         if (!NOTE_LEAD.test(block2.text.slice(0, match.index)))
           continue;
         phraseSpans.push([start, end]);
-        signals.push({ type: "n-of-m", text: shorten3(match[0]), offset: start });
+        signals.push({ type: "n-of-m", text: shorten2(match[0]), offset: start });
       }
     }
   }
@@ -48509,17 +48640,17 @@ function summarizeReasons(reasons, kind) {
 }
 async function check10(ctx) {
   const id = "single-fetch-completeness";
-  const category = "page-size";
+  const category2 = "page-size";
   const mdResult = await getMarkdownContent(ctx);
-  let pages = mdResult.pages.filter((p) => p.source !== "llms-txt");
+  let pages2 = mdResult.pages.filter((p) => p.source !== "llms-txt");
   let viaLlmsTxtLinks = false;
-  if (pages.length === 0) {
-    pages = await fetchLlmsTxtLinkedMarkdown(ctx);
-    viaLlmsTxtLinks = pages.length > 0;
+  if (pages2.length === 0) {
+    pages2 = await fetchLlmsTxtLinkedMarkdown(ctx);
+    viaLlmsTxtLinks = pages2.length > 0;
   }
-  if (pages.length === 0) {
+  if (pages2.length === 0) {
     const message2 = mdResult.mode === "cached" && !mdResult.depPassed ? "Site does not serve markdown by any detected path; skipping completeness check" : "No markdown pages available to check for pagination";
-    return { id, category, status: "skip", message: message2 };
+    return { id, category: category2, status: "skip", message: message2 };
   }
   const reasons = {
     declaredLate: 0,
@@ -48531,8 +48662,8 @@ async function check10(ctx) {
   };
   const pageResults = [];
   const concurrency = ctx.options.maxConcurrency;
-  for (let i = 0; i < pages.length; i += concurrency) {
-    const batch = pages.slice(i, i + concurrency);
+  for (let i = 0; i < pages2.length; i += concurrency) {
+    const batch = pages2.slice(i, i + concurrency);
     pageResults.push(...await Promise.all(batch.map((p) => evaluatePage(ctx, p, reasons))));
   }
   const paginatedPages = pageResults.filter((r) => r.paginated).length;
@@ -48541,22 +48672,22 @@ async function check10(ctx) {
   const failBucket = pageResults.filter((r) => r.status === "fail").length;
   const overallStatus = worstStatus6(pageResults.map((r) => r.status));
   const sampled = ctx._sampledPages?.sampled ?? mdResult.mode === "standalone";
-  const pageLabel = sampled ? "sampled markdown pages" : "markdown pages";
+  const pageLabel2 = sampled ? "sampled markdown pages" : "markdown pages";
   const total = pageResults.length;
   let message;
   if (paginatedPages === 0) {
-    message = `All ${total} ${pageLabel} deliver complete content in one fetch (no pagination detected)`;
+    message = `All ${total} ${pageLabel2} deliver complete content in one fetch (no pagination detected)`;
   } else if (overallStatus === "pass") {
-    message = `${paginatedPages} of ${total} ${pageLabel} paginate; every continuation works and is declared at the top with an absolute URL`;
+    message = `${paginatedPages} of ${total} ${pageLabel2} paginate; every continuation works and is declared at the top with an absolute URL`;
   } else if (overallStatus === "warn") {
-    message = `${warnBucket} of ${total} ${pageLabel} paginate with a working but fragile continuation (${summarizeReasons(reasons, "warn")})`;
+    message = `${warnBucket} of ${total} ${pageLabel2} paginate with a working but fragile continuation (${summarizeReasons(reasons, "warn")})`;
   } else {
     const fragile = warnBucket > 0 ? `; ${warnBucket} more fragile` : "";
-    message = `${failBucket} of ${total} ${pageLabel} are partial with a missing or broken continuation (${summarizeReasons(reasons, "fail")})${fragile}`;
+    message = `${failBucket} of ${total} ${pageLabel2} are partial with a missing or broken continuation (${summarizeReasons(reasons, "fail")})${fragile}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -48948,8 +49079,8 @@ async function analyzePage(ctx, url) {
 }
 async function check11(ctx) {
   const id = "tabbed-content-serialization";
-  const category = "content-structure";
-  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "content-structure";
+  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -48975,7 +49106,7 @@ async function check11(ctx) {
     const suffix = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch any pages to analyze${suffix}`,
       details: {
@@ -48984,19 +49115,19 @@ async function check11(ctx) {
         sampled: wasSampled,
         fetchErrors,
         tabbedPages: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
   const pagesWithTabs = successful.filter((r) => r.tabGroups.length > 0);
   const totalGroupsFound = successful.reduce((sum, r) => sum + r.tabGroups.length, 0);
   const overallStatus = worstStatus7(successful.map((r) => r.status));
-  const pageLabel = wasSampled ? "sampled pages" : "pages";
+  const pageLabel2 = wasSampled ? "sampled pages" : "pages";
   let message;
   if (totalGroupsFound === 0) {
-    message = `No tabbed content detected across ${successful.length} ${pageLabel}`;
+    message = `No tabbed content detected across ${successful.length} ${pageLabel2}`;
   } else if (overallStatus === "pass") {
-    message = `${totalGroupsFound} tab group(s) across ${pagesWithTabs.length} of ${successful.length} ${pageLabel}; all serialize under 50K chars`;
+    message = `${totalGroupsFound} tab group(s) across ${pagesWithTabs.length} of ${successful.length} ${pageLabel2}; all serialize under 50K chars`;
   } else if (overallStatus === "warn") {
     const worst = Math.max(...successful.map((r) => r.totalTabbedChars));
     message = `${totalGroupsFound} tab group(s) found; worst page serializes to ${formatSize3(worst)} chars (50K\u2013100K)`;
@@ -49009,7 +49140,7 @@ async function check11(ctx) {
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -49020,7 +49151,7 @@ async function check11(ctx) {
       totalGroupsFound,
       fetchErrors,
       tabbedPages: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -49085,9 +49216,9 @@ function extractHeaders(content3) {
     if (offset === void 0 || end2 === void 0)
       return;
     if (node2.type === "heading") {
-      const text4 = headingText(node2).trim();
-      if (text4.length > 0)
-        markdownHeaders.push({ text: text4, offset });
+      const text6 = headingText(node2).trim();
+      if (text6.length > 0)
+        markdownHeaders.push({ text: text6, offset });
     }
     if (node2.type === "code" || node2.type === "inlineCode") {
       for (let index2 = offset; index2 < end2; index2++) {
@@ -49105,27 +49236,27 @@ function extractHeaders(content3) {
   for (const h of htmlHeaders) {
     if (isCalloutHeading(h))
       continue;
-    const text4 = h.textContent.trim();
-    if (text4.length > 0)
-      headers.push(text4);
+    const text6 = h.textContent.trim();
+    if (text6.length > 0)
+      headers.push(text6);
   }
   const excludedContainers = root.querySelectorAll("*").filter((element) => HTML_HEADING_TAGS.has(element.rawTagName) || isCalloutHeading(element));
-  for (const { text: text4, offset } of markdownHeaders) {
+  for (const { text: text6, offset } of markdownHeaders) {
     if (excludedContainers.some((element) => offset >= element.range[0] && offset < element.range[1])) {
       continue;
     }
-    headers.push(text4);
+    headers.push(text6);
   }
   return headers;
 }
 async function check12(ctx) {
   const id = "section-header-quality";
-  const category = "content-structure";
+  const category2 = "content-structure";
   const tabResult = ctx.previousResults.get("tabbed-content-serialization");
   if (!tabResult || tabResult.status === "skip") {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "Skipped: tabbed-content-serialization did not run"
     };
@@ -49135,7 +49266,7 @@ async function check12(ctx) {
   if (pagesWithGroups.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "pass",
       message: "No tabbed content found; header quality check not applicable"
     };
@@ -49238,7 +49369,7 @@ async function check12(ctx) {
   if (analyses.length === 0 && crossGroupTotalGroupCount === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "pass",
       message: "Tab groups have fewer than 2 panels; header quality check not applicable"
     };
@@ -49248,7 +49379,7 @@ async function check12(ctx) {
   if (groupsWithHeaders === 0 && crossGroupTotalGroupCount === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: `${pagesWithGroups.length} page(s) with tabs found, but no section headers inside tab panels to evaluate`
     };
@@ -49289,7 +49420,7 @@ async function check12(ctx) {
   }
   return {
     id,
-    category,
+    category: category2,
     status,
     message,
     details: {
@@ -49406,19 +49537,19 @@ function worstStatus8(statuses) {
 }
 async function check13(ctx) {
   const id = "markdown-code-fence-validity";
-  const category = "content-structure";
+  const category2 = "content-structure";
   const mdResult = await getMarkdownContent(ctx);
   if (mdResult.pages.length === 0) {
     if (mdResult.mode === "cached" && !mdResult.depPassed) {
       return {
         id,
-        category,
+        category: category2,
         status: "skip",
         message: "Site does not serve markdown content; nothing to analyze"
       };
     }
     const hint = mdResult.mode === "standalone" ? "; try running with markdown-url-support or content-negotiation checks" : "";
-    return { id, category, status: "skip", message: `No markdown content found${hint}` };
+    return { id, category: category2, status: "skip", message: `No markdown content found${hint}` };
   }
   const results = mdResult.pages.map(({ url, content: content3, source }) => {
     const { fenceCount, issues } = analyzeFences(content3);
@@ -49432,7 +49563,7 @@ async function check13(ctx) {
   const message = overallStatus === "pass" ? `All ${totalFences} code fences properly closed across ${results.length} pages` : `${unclosedCount} unclosed code fences found across ${results.length} pages`;
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -49516,8 +49647,8 @@ async function verifyLink(ctx, link3, resolvedUrl) {
     return { outcome: "fetch-error", error: err instanceof Error ? err.message : String(err) };
   }
 }
-function sampleCandidates(links2) {
-  const eligible = links2.filter((link3) => {
+function sampleCandidates(links3) {
+  const eligible = links3.filter((link3) => {
     if (!link3.fetchUrl || link3.crossOrigin)
       return false;
     return link3.class !== "fragment" && link3.class !== "other-scheme";
@@ -49578,28 +49709,28 @@ function summarizeReasons2(reasons, kind) {
 }
 async function check14(ctx) {
   const id = "markdown-link-portability";
-  const category = "content-structure";
+  const category2 = "content-structure";
   const mdResult = await getMarkdownContent(ctx);
-  let pages = mdResult.pages.filter((p) => p.source !== "llms-txt");
+  let pages2 = mdResult.pages.filter((p) => p.source !== "llms-txt");
   let viaLlmsTxtLinks = false;
-  if (pages.length === 0) {
-    pages = await fetchLlmsTxtLinkedMarkdown(ctx);
-    viaLlmsTxtLinks = pages.length > 0;
+  if (pages2.length === 0) {
+    pages2 = await fetchLlmsTxtLinkedMarkdown(ctx);
+    viaLlmsTxtLinks = pages2.length > 0;
   }
-  if (pages.length === 0) {
+  if (pages2.length === 0) {
     const message2 = mdResult.mode === "cached" && !mdResult.depPassed ? "Site does not serve markdown by any detected path; skipping link portability check" : "No markdown pages available to check for link portability";
-    return { id, category, status: "skip", message: message2 };
+    return { id, category: category2, status: "skip", message: message2 };
   }
-  const scans = pages.map((page) => {
+  const scans = pages2.map((page) => {
     const mdUrl = page.mdUrl ?? page.url;
-    const { links: links2, images } = scanMarkdownLinks(page.content, mdUrl);
+    const { links: links3, images } = scanMarkdownLinks(page.content, mdUrl);
     return {
       page,
       mdUrl,
-      links: links2,
-      counts: countByClass(links2),
+      links: links3,
+      counts: countByClass(links3),
       images: countByClass(images),
-      candidates: sampleCandidates(links2)
+      candidates: sampleCandidates(links3)
     };
   });
   const budget = ctx.options.maxLinksToTest;
@@ -49676,23 +49807,23 @@ async function check14(ctx) {
   const linksVerified = verified.size;
   const brokenSamples = [...verified.values()].filter((v) => BROKEN_OUTCOMES.has(v.outcome)).length;
   const sampled = ctx._sampledPages?.sampled ?? mdResult.mode === "standalone";
-  const pageLabel = sampled ? "sampled markdown pages" : "markdown pages";
+  const pageLabel2 = sampled ? "sampled markdown pages" : "markdown pages";
   const total = pageResults.length;
   let message;
   if (totalLinks === 0) {
-    message = `No links found in ${total} ${pageLabel}`;
+    message = `No links found in ${total} ${pageLabel2}`;
   } else if (overallStatus === "pass") {
     const verifiedNote = sampledLinks > 0 ? `; ${sampledLinks} sampled link${sampledLinks === 1 ? "" : "s"} resolve to the expected representation` : "";
-    message = `All ${totalLinks} links across ${total} ${pageLabel} are absolute${verifiedNote}`;
+    message = `All ${totalLinks} links across ${total} ${pageLabel2} are absolute${verifiedNote}`;
   } else if (overallStatus === "warn") {
-    message = `${warnBucket} of ${total} ${pageLabel} carry links that lose their target once the base URL is gone (${summarizeReasons2(reasons, "warn")})`;
+    message = `${warnBucket} of ${total} ${pageLabel2} carry links that lose their target once the base URL is gone (${summarizeReasons2(reasons, "warn")})`;
   } else {
     const fragile = warnBucket > 0 ? `; ${warnBucket} more fragile` : "";
-    message = `${failBucket} of ${total} ${pageLabel} carry links that are unresolvable without the base URL or that do not resolve (${summarizeReasons2(reasons, "fail")})${fragile}`;
+    message = `${failBucket} of ${total} ${pageLabel2} carry links that are unresolvable without the base URL or that do not resolve (${summarizeReasons2(reasons, "fail")})${fragile}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -49725,17 +49856,17 @@ registerCheck({
 var UNIFORMITY_THRESHOLD = 0.8;
 var JSON_LANGS = /* @__PURE__ */ new Set(["json", "jsonc", "json5", "jsonl", "ndjson", "geojson", "json-ld"]);
 var JSON_KEY_DENSITY = 1 / 150;
-function splitLines(text4) {
+function splitLines(text6) {
   const lines = [];
   let start = 0;
   for (; ; ) {
-    const nl = text4.indexOf("\n", start);
+    const nl = text6.indexOf("\n", start);
     if (nl === -1) {
-      if (start < text4.length)
-        lines.push({ text: text4.slice(start), start, end: text4.length });
+      if (start < text6.length)
+        lines.push({ text: text6.slice(start), start, end: text6.length });
       break;
     }
-    lines.push({ text: text4.slice(start, nl), start, end: nl });
+    lines.push({ text: text6.slice(start, nl), start, end: nl });
     start = nl + 1;
   }
   return lines;
@@ -49818,7 +49949,7 @@ function base64Pattern(minChars) {
   return new RegExp(`(?:data:[\\w.+-]+/[\\w.+-]+;base64,)?[A-Za-z0-9+/]{${minChars},}={0,2}`, "g");
 }
 var FENCE_OPEN = /^(\s*)(`{3,}|~{3,})(.*)$/;
-function scanBlocks(text4, lines, thresholds) {
+function scanBlocks(text6, lines, thresholds) {
   const elements = [];
   let i = 0;
   const pushTable = (form, start, end, stats) => {
@@ -49842,9 +49973,9 @@ function scanBlocks(text4, lines, thresholds) {
       while (j < lines.length && !closer.test(lines[j].text))
         j++;
       const bodyStart = i + 1 < lines.length ? lines[i + 1].start : line.end;
-      const bodyEnd = j < lines.length ? lines[j - 1].end : text4.length;
-      const end = j < lines.length ? lines[j].end : text4.length;
-      pushCode("fenced", line.start, end, text4.slice(bodyStart, Math.max(bodyStart, bodyEnd)), lang);
+      const bodyEnd = j < lines.length ? lines[j - 1].end : text6.length;
+      const end = j < lines.length ? lines[j].end : text6.length;
+      pushCode("fenced", line.start, end, text6.slice(bodyStart, Math.max(bodyStart, bodyEnd)), lang);
       i = j + 1;
       continue;
     }
@@ -49852,8 +49983,8 @@ function scanBlocks(text4, lines, thresholds) {
       let j = i;
       while (j < lines.length && !/<\/table\s*>/i.test(lines[j].text))
         j++;
-      const end = j < lines.length ? lines[j].end : text4.length;
-      const html = text4.slice(line.start, end);
+      const end = j < lines.length ? lines[j].end : text6.length;
+      const html = text6.slice(line.start, end);
       pushTable("html-table", line.start, end, htmlTableStats(html));
       i = j + 1;
       continue;
@@ -49890,7 +50021,7 @@ function scanBlocks(text4, lines, thresholds) {
         }
       }
       const end = lines[lastContent].end;
-      const body = text4.slice(line.start, end).split("\n").map((l) => l.replace(/^(?: {4}|\t)/, "")).join("\n");
+      const body = text6.slice(line.start, end).split("\n").map((l) => l.replace(/^(?: {4}|\t)/, "")).join("\n");
       pushCode("indented", line.start, end, body);
       i = lastContent + 1;
       continue;
@@ -49901,7 +50032,7 @@ function scanBlocks(text4, lines, thresholds) {
       while (j + 1 < lines.length && lines[j + 1].text.trim() !== "")
         j++;
       const end = lines[j].end;
-      const body = text4.slice(line.start, end);
+      const body = text6.slice(line.start, end);
       if (body.length >= thresholds.blobChars && isJsonLike(body)) {
         elements.push({ kind: "json", form: "inline", start: line.start, end });
         i = j + 1;
@@ -49934,14 +50065,14 @@ function unionLength(ranges) {
     total += curEnd - curStart;
   return total;
 }
-function detectBulkData(text4, thresholds) {
-  const totalChars = text4.length;
-  const lines = splitLines(text4);
-  const raw = scanBlocks(text4, lines, thresholds);
+function detectBulkData(text6, thresholds) {
+  const totalChars = text6.length;
+  const lines = splitLines(text6);
+  const raw = scanBlocks(text6, lines, thresholds);
   const bulkRanges = raw.map((e) => [e.start, e.end]);
   if (thresholds.blobChars > 0) {
     const pattern = base64Pattern(thresholds.blobChars);
-    for (const m of text4.matchAll(pattern)) {
+    for (const m of text6.matchAll(pattern)) {
       const start = m.index ?? 0;
       const end = start + m[0].length;
       if (overlapsAny(start, end, bulkRanges))
@@ -50060,10 +50191,10 @@ function describeWorst(page) {
 }
 async function check15(ctx) {
   const id = "embedded-data-serialization";
-  const category = "content-structure";
+  const category2 = "content-structure";
   const thresholds = bulkThresholds(ctx);
   const { pass: passThreshold, fail: failThreshold } = ctx.options.thresholds;
-  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings } = await discoverAndSamplePages(ctx);
+  const { urls: pageUrls, totalPages, sampled: wasSampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -50099,7 +50230,7 @@ async function check15(ctx) {
     const suffix2 = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch any pages to analyze${suffix2}`,
       details: {
@@ -50110,7 +50241,7 @@ async function check15(ctx) {
         rateLimited,
         thresholds: detailThresholds,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -50119,7 +50250,7 @@ async function check15(ctx) {
   const warnBucket = successful.filter((r) => r.status === "warn").length;
   const failBucket = successful.filter((r) => r.status === "fail").length;
   const overallStatus = worstStatus10(successful.map((r) => r.status));
-  const pageLabel = wasSampled ? "sampled pages" : "pages";
+  const pageLabel2 = wasSampled ? "sampled pages" : "pages";
   const flagged = successful.filter((r) => r.status !== "pass");
   const reasons = { table: 0, json: 0, base64: 0, proseAfterBulk: 0 };
   for (const page of flagged) {
@@ -50132,18 +50263,18 @@ async function check15(ctx) {
   const suffix = (fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "") + (rateLimited > 0 ? `; ${rateLimited} rate-limited (HTTP 429)` : "");
   let message;
   if (pagesWithBulk.length === 0) {
-    message = `No bulk data elements detected across ${successful.length} ${pageLabel}${suffix}`;
+    message = `No bulk data elements detected across ${successful.length} ${pageLabel2}${suffix}`;
   } else if (overallStatus === "pass") {
-    message = `Bulk data on ${pagesWithBulk.length} of ${successful.length} ${pageLabel}, but no page is oversized because of it${suffix}`;
+    message = `Bulk data on ${pagesWithBulk.length} of ${successful.length} ${pageLabel2}, but no page is oversized because of it${suffix}`;
   } else {
     const worst = flagged.reduce((a, b) => b.convertedCharacters > a.convertedCharacters ? b : a);
     const band = overallStatus === "warn" ? `convert to ${formatSize4(passThreshold)}\u2013${formatSize4(failThreshold)} chars` : `convert to over ${formatSize4(failThreshold)} chars`;
     const count2 = overallStatus === "warn" ? warnBucket : failBucket;
-    message = `${count2} of ${successful.length} ${pageLabel} ${band} mainly because of embedded data (worst: ${describeWorst(worst)})${suffix}`;
+    message = `${count2} of ${successful.length} ${pageLabel2} ${band} mainly because of embedded data (worst: ${describeWorst(worst)})${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -50160,7 +50291,7 @@ async function check15(ctx) {
       sizeBucketSource,
       thresholds: detailThresholds,
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -50181,8 +50312,8 @@ function makeBadUrl(pageUrl) {
 }
 async function check16(ctx) {
   const id = "http-status-codes";
-  const category = "url-stability";
-  const { urls: pageUrls, totalPages, sampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "url-stability";
+  const { urls: pageUrls, totalPages, sampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -50247,7 +50378,7 @@ async function check16(ctx) {
   if (tested.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not test any URLs${fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : ""}`,
       details: {
@@ -50256,11 +50387,11 @@ async function check16(ctx) {
         sampled,
         fetchErrors,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
-  const pageLabel = sampled ? "sampled pages" : "pages";
+  const pageLabel2 = sampled ? "sampled pages" : "pages";
   const fetchSuffix = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
   const indetSuffix = indeterminate.length > 0 ? `; ${indeterminate.length} indeterminate (HTTP 202/5xx)` : "";
   const suffix = `${fetchSuffix}${indetSuffix}`;
@@ -50268,17 +50399,17 @@ async function check16(ctx) {
   let message;
   if (determinate === 0) {
     status = "warn";
-    message = `Could not determine bad-URL handling: all ${indeterminate.length} ${pageLabel} returned indeterminate responses${fetchSuffix}`;
+    message = `Could not determine bad-URL handling: all ${indeterminate.length} ${pageLabel2} returned indeterminate responses${fetchSuffix}`;
   } else if (soft404s.length > 0) {
     status = "fail";
-    message = `${soft404s.length} of ${determinate} ${pageLabel} return 200 for non-existent URLs (soft 404)${suffix}`;
+    message = `${soft404s.length} of ${determinate} ${pageLabel2} return 200 for non-existent URLs (soft 404)${suffix}`;
   } else {
     status = "pass";
-    message = `All ${determinate} ${pageLabel} return proper error codes for bad URLs${suffix}`;
+    message = `All ${determinate} ${pageLabel2} return proper error codes for bad URLs${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status,
     message,
     details: {
@@ -50290,7 +50421,7 @@ async function check16(ctx) {
       indeterminateCount: indeterminate.length,
       fetchErrors,
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -50307,8 +50438,8 @@ var JS_REDIRECT_PATTERNS = /(?:window|document)\.location\s*=(?!=)|location\.hre
 var CODE_BLOCK_RE = /<(pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi;
 async function check17(ctx) {
   const id = "redirect-behavior";
-  const category = "url-stability";
-  const { urls: pageUrls, totalPages, sampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "url-stability";
+  const { urls: pageUrls, totalPages, sampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -50357,7 +50488,7 @@ async function check17(ctx) {
   if (tested.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not test any URLs${fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : ""}`,
       details: {
@@ -50366,7 +50497,7 @@ async function check17(ctx) {
         sampled,
         fetchErrors,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -50378,18 +50509,18 @@ async function check17(ctx) {
   } else {
     status = "pass";
   }
-  const pageLabel = sampled ? "sampled pages" : "pages";
+  const pageLabel2 = sampled ? "sampled pages" : "pages";
   const suffix = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
   let message;
   if (status === "pass") {
     const redirectCount = sameHost2.length;
     if (redirectCount === 0) {
-      message = `No redirects detected across ${tested.length} ${pageLabel}${suffix}`;
+      message = `No redirects detected across ${tested.length} ${pageLabel2}${suffix}`;
     } else {
-      message = `All ${redirectCount} redirect(s) across ${tested.length} ${pageLabel} are same-host HTTP redirects${suffix}`;
+      message = `All ${redirectCount} redirect(s) across ${tested.length} ${pageLabel2} are same-host HTTP redirects${suffix}`;
     }
   } else if (status === "warn") {
-    message = `${crossHost.length} of ${tested.length} ${pageLabel} use cross-host redirects${suffix}`;
+    message = `${crossHost.length} of ${tested.length} ${pageLabel2} use cross-host redirects${suffix}`;
   } else {
     const parts = [];
     if (jsRedirects.length > 0) {
@@ -50398,11 +50529,11 @@ async function check17(ctx) {
     if (crossHost.length > 0) {
       parts.push(`${crossHost.length} cross-host redirect(s)`);
     }
-    message = `${parts.join(" and ")} detected across ${tested.length} ${pageLabel}${suffix}`;
+    message = `${parts.join(" and ")} detected across ${tested.length} ${pageLabel2}${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status,
     message,
     details: {
@@ -50415,7 +50546,7 @@ async function check17(ctx) {
       jsRedirectCount: jsRedirects.length,
       fetchErrors,
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -50547,12 +50678,12 @@ function filterToUnprefixedLocale(urls, position2) {
   return urls.filter((url) => !hasLocaleCodeAt(url, position2));
 }
 var MAX_COVERAGE_SITEMAP_URLS = 5e4;
-async function fetchDocsSitemap(ctx, warnings) {
+async function fetchDocsSitemap(ctx, warnings3) {
   const baseUrlPath = new URL(ctx.baseUrl).pathname.replace(/\/$/, "");
   if (!baseUrlPath || baseUrlPath === "/")
     return [];
   const docsSitemapUrl = `${ctx.origin}${baseUrlPath}/sitemap.xml`;
-  return getUrlsFromSitemap(ctx, warnings, {
+  return getUrlsFromSitemap(ctx, warnings3, {
     sitemapUrls: [docsSitemapUrl],
     maxUrls: MAX_COVERAGE_SITEMAP_URLS,
     originOverride: ctx.effectiveOrigin ?? ctx.origin,
@@ -50580,7 +50711,7 @@ function scopeUrls(urls, origin, baseUrlPath) {
 }
 async function check18(ctx) {
   const id = "llms-txt-coverage";
-  const category = "observability";
+  const category2 = "observability";
   const passThreshold = (ctx.options.coveragePassThreshold ?? DEFAULT_COVERAGE_PASS_THRESHOLD) / 100;
   const warnThreshold = (ctx.options.coverageWarnThreshold ?? DEFAULT_COVERAGE_WARN_THRESHOLD) / 100;
   const userExclusionMatcher = compileExclusionMatcher(ctx.options.coverageExclusions ?? []);
@@ -50590,7 +50721,7 @@ async function check18(ctx) {
   if (llmsTxtUrls.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "No page URLs found in llms.txt"
     };
@@ -50616,7 +50747,7 @@ async function check18(ctx) {
   if (sitemapUrls.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "No sitemap found; cannot assess llms.txt coverage without a sitemap as ground truth",
       details: { sitemapWarnings }
@@ -50625,7 +50756,7 @@ async function check18(ctx) {
   if (scopedSitemapUrls.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: `Sitemap has ${sitemapUrls.length} URLs but none are under the docs path prefix (${baseUrlPath || "/"})`,
       details: {
@@ -50749,7 +50880,7 @@ async function check18(ctx) {
   const message = parts.join("; ");
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -50882,15 +51013,15 @@ var CONTENT_SELECTORS = [
 ];
 function countHtmlItems(content3) {
   let listItems = 0;
-  for (const list3 of content3.querySelectorAll("ul, ol")) {
-    const direct = list3.childNodes.filter((n) => n.nodeType === import_node_html_parser5.NodeType.ELEMENT_NODE && n.tagName?.toLowerCase() === "li").length;
+  for (const list4 of content3.querySelectorAll("ul, ol")) {
+    const direct = list4.childNodes.filter((n) => n.nodeType === import_node_html_parser5.NodeType.ELEMENT_NODE && n.tagName?.toLowerCase() === "li").length;
     if (direct > listItems)
       listItems = direct;
   }
   let tableRows = 0;
-  for (const table2 of content3.querySelectorAll("table")) {
+  for (const table3 of content3.querySelectorAll("table")) {
     let rows = 0;
-    for (const tr of table2.querySelectorAll("tr")) {
+    for (const tr of table3.querySelectorAll("tr")) {
       if (tr.closest("thead"))
         continue;
       const cells = tr.querySelectorAll("td, th");
@@ -50910,7 +51041,7 @@ function countMarkdownItems(tree) {
   const visit = (node2) => {
     if (node2.type === "list" && node2.children.length > listItems) {
       listItems = node2.children.length;
-      uniqueListItems = new Set(node2.children.map((item) => normalize(extractMarkdownText(item)))).size;
+      uniqueListItems = new Set(node2.children.map((item2) => normalize(extractMarkdownText(item2)))).size;
     } else if (node2.type === "table") {
       tableRows = Math.max(tableRows, node2.children.length - 1);
     }
@@ -51007,19 +51138,19 @@ function extractHtmlText(html, parityExclusions) {
     }
   }
   for (const el of content3.querySelectorAll("*")) {
-    const text5 = el.text || "";
-    if (text5.length < 100)
+    const text7 = el.text || "";
+    if (text7.length < 100)
       continue;
-    const links2 = el.querySelectorAll("a");
-    if (links2.length < NAV_MIN_LINK_COUNT)
+    const links3 = el.querySelectorAll("a");
+    if (links3.length < NAV_MIN_LINK_COUNT)
       continue;
-    const linkTextLen = links2.reduce((sum, a) => sum + (a.text?.length || 0), 0);
-    if (linkTextLen / text5.length > NAV_LINK_DENSITY_THRESHOLD) {
+    const linkTextLen = links3.reduce((sum, a) => sum + (a.text?.length || 0), 0);
+    if (linkTextLen / text7.length > NAV_LINK_DENSITY_THRESHOLD) {
       el.remove();
     }
   }
-  const text4 = walkContent(content3);
-  return { text: text4, segmentationStripped, items: countHtmlItems(content3) };
+  const text6 = walkContent(content3);
+  return { text: text6, segmentationStripped, items: countHtmlItems(content3) };
 }
 function walkContent(node2) {
   let out = "";
@@ -51050,8 +51181,8 @@ function walkNode(node2) {
   }
   return walkContent(el);
 }
-function escapeHtmlText(text4) {
-  return text4.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+function escapeHtmlText(text6) {
+  return text6.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 function markdownTextFragment(node2) {
   switch (node2.type) {
@@ -51089,14 +51220,14 @@ function extractMarkdownText(node2) {
   }
   return walkContent(root);
 }
-function normalize(text4) {
-  return text4.replace(/\u200B/g, "").replace(/\u200C/g, "").replace(/\u200D/g, "").replace(/\uFEFF/g, "").replace(/[\u2018\u2019\u201A]/g, "'").replace(/[\u201C\u201D\u201E]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/-{2,}/g, "-").replace(/\u2026/g, "...").replace(/<([^>\n]+)>/g, "$1").replace(/`/g, "").toLowerCase().replace(/\s+/g, " ").trim().replace(/^(?:[-*+]|\d+\.)\s+/, "");
+function normalize(text6) {
+  return text6.replace(/\u200B/g, "").replace(/\u200C/g, "").replace(/\u200D/g, "").replace(/\uFEFF/g, "").replace(/[\u2018\u2019\u201A]/g, "'").replace(/[\u201C\u201D\u201E]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/-{2,}/g, "-").replace(/\u2026/g, "...").replace(/<([^>\n]+)>/g, "$1").replace(/`/g, "").toLowerCase().replace(/\s+/g, " ").trim().replace(/^(?:[-*+]|\d+\.)\s+/, "");
 }
 function isNoiseSegment(normalized) {
   return NOISE_PATTERNS.some((pattern) => pattern.test(normalized));
 }
-function toSegments(text4) {
-  return text4.split("\n").map((line) => line.trim()).filter((line) => line.length >= MIN_SEGMENT_LENGTH).filter((line) => !isNoiseSegment(line.toLowerCase()));
+function toSegments(text6) {
+  return text6.split("\n").map((line) => line.trim()).filter((line) => line.length >= MIN_SEGMENT_LENGTH).filter((line) => !isNoiseSegment(line.toLowerCase()));
 }
 function computeParity(htmlText2, markdownTree, warnThreshold, failThreshold) {
   const allSegments = toSegments(htmlText2);
@@ -51167,7 +51298,7 @@ function worstStatus11(statuses) {
 }
 async function check19(ctx) {
   const id = "markdown-content-parity";
-  const category = "observability";
+  const category2 = "observability";
   const pagesToCompare = [];
   for (const [url, cached] of ctx.pageCache) {
     if (cached.markdown?.content) {
@@ -51181,7 +51312,7 @@ async function check19(ctx) {
   if (pagesToCompare.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "No pages with markdown versions available to compare"
     };
@@ -51252,7 +51383,7 @@ async function check19(ctx) {
   if (successful.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch HTML for any pages to compare${fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : ""}`,
       details: {
@@ -51279,7 +51410,7 @@ async function check19(ctx) {
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -51386,14 +51517,14 @@ function worstStatus12(statuses) {
 }
 async function check20(ctx) {
   const id = "cache-header-hygiene";
-  const category = "observability";
+  const category2 = "observability";
   const urlsToCheck = [];
   const existsResult = ctx.previousResults.get("llms-txt-exists");
   const discovered = existsResult?.details?.discoveredFiles ?? [];
   for (const file of discovered) {
     urlsToCheck.push(file.url);
   }
-  const { urls: pageUrls, totalPages, sampled, warnings } = await discoverAndSamplePages(ctx);
+  const { urls: pageUrls, totalPages, sampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   for (const url of pageUrls) {
     if (!urlsToCheck.includes(url)) {
       urlsToCheck.push(url);
@@ -51451,14 +51582,14 @@ async function check20(ctx) {
   if (successful.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch any endpoints to check cache headers${fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : ""}`,
       details: {
         testedEndpoints: results.length,
         fetchErrors,
         endpointResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -51477,7 +51608,7 @@ async function check20(ctx) {
   }
   return {
     id,
-    category,
+    category: category2,
     status: overallStatus,
     message,
     details: {
@@ -51489,7 +51620,7 @@ async function check20(ctx) {
       failBucket,
       fetchErrors,
       endpointResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -51540,8 +51671,8 @@ function detectLoginForm(body) {
 }
 async function check21(ctx) {
   const id = "auth-gate-detection";
-  const category = "authentication";
-  const { urls: pageUrls, totalPages, sampled, warnings } = await discoverAndSamplePages(ctx);
+  const category2 = "authentication";
+  const { urls: pageUrls, totalPages, sampled, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const results = [];
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < pageUrls.length; i += concurrency) {
@@ -51600,7 +51731,7 @@ async function check21(ctx) {
   if (tested.length === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "fail",
       message: `Could not fetch any pages to check authentication${fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : ""}`,
       details: {
@@ -51609,7 +51740,7 @@ async function check21(ctx) {
         sampled,
         fetchErrors,
         pageResults: results,
-        discoveryWarnings: warnings
+        discoveryWarnings: warnings3
       }
     };
   }
@@ -51622,20 +51753,20 @@ async function check21(ctx) {
   let status;
   let message;
   const suffix = fetchErrors > 0 ? `; ${fetchErrors} failed to fetch` : "";
-  const pageLabel = sampled ? "sampled pages" : "pages";
+  const pageLabel2 = sampled ? "sampled pages" : "pages";
   if (gatedCount === 0) {
     status = "pass";
-    message = `All ${accessible.length} ${pageLabel} are publicly accessible${suffix}`;
+    message = `All ${accessible.length} ${pageLabel2} are publicly accessible${suffix}`;
   } else if (accessible.length > 0 && gatedCount > 0) {
     status = "warn";
-    message = `${gatedCount} of ${tested.length} ${pageLabel} require authentication (${accessible.length} accessible)${suffix}`;
+    message = `${gatedCount} of ${tested.length} ${pageLabel2} require authentication (${accessible.length} accessible)${suffix}`;
   } else {
     status = "fail";
-    message = `All ${tested.length} ${pageLabel} require authentication${suffix}`;
+    message = `All ${tested.length} ${pageLabel2} require authentication${suffix}`;
   }
   return {
     id,
-    category,
+    category: category2,
     status,
     message,
     details: {
@@ -51649,7 +51780,7 @@ async function check21(ctx) {
       ssoDomains,
       fetchErrors,
       pageResults: results,
-      discoveryWarnings: warnings
+      discoveryWarnings: warnings3
     }
   };
 }
@@ -51664,12 +51795,12 @@ registerCheck({
 // node_modules/afdocs/dist/checks/authentication/auth-alternative-access.js
 async function check22(ctx) {
   const id = "auth-alternative-access";
-  const category = "authentication";
+  const category2 = "authentication";
   const authResult = ctx.previousResults.get("auth-gate-detection");
   if (!authResult) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "auth-gate-detection did not run"
     };
@@ -51677,7 +51808,7 @@ async function check22(ctx) {
   if (authResult.status === "pass") {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "All docs pages are publicly accessible; no alternative access paths needed"
     };
@@ -51685,7 +51816,7 @@ async function check22(ctx) {
   if (authResult.status === "skip" || authResult.status === "error") {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: `auth-gate-detection ${authResult.status === "error" ? "errored" : "was skipped"}; cannot assess alternative access`
     };
@@ -51698,7 +51829,7 @@ async function check22(ctx) {
   if (gatedCount === 0 && fetchErrors > 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "auth-gate-detection failed due to fetch errors, not detected auth responses; cannot assess alternative access"
     };
@@ -51750,7 +51881,7 @@ async function check22(ctx) {
   }
   return {
     id,
-    category,
+    category: category2,
     status,
     message,
     details: {
@@ -51826,7 +51957,7 @@ function describeKinds(stalled, challenged, errored, blocked) {
   return parts.join(", ");
 }
 async function baselineScan(ctx) {
-  const { urls, warnings } = await discoverAndSamplePages(ctx);
+  const { urls, warnings: warnings3 } = await discoverAndSamplePages(ctx);
   const concurrency = ctx.options.maxConcurrency;
   for (let i = 0; i < urls.length; i += concurrency) {
     await Promise.all(urls.slice(i, i + concurrency).map(async (url) => {
@@ -51836,16 +51967,16 @@ async function baselineScan(ctx) {
       }
     }));
   }
-  return warnings;
+  return warnings3;
 }
 async function check23(ctx) {
   const id = "bot-protection-interference";
-  const category = "authentication";
+  const category2 = "authentication";
   const ledger = ctx.fetchLedger;
   if (!ledger) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "No fetch ledger on this context; interference cannot be evaluated"
     };
@@ -51857,13 +51988,13 @@ async function check23(ctx) {
     discoveryWarnings = await baselineScan(ctx);
   }
   const records = ledger.records;
-  const summary = summarizeRequests(records);
+  const summary2 = summarizeRequests(records);
   const networkContext = ctx.networkContext;
   const vantage = networkContext ? describeNetworkContext(networkContext) : void 0;
-  if (summary.requests === 0) {
+  if (summary2.requests === 0) {
     return {
       id,
-      category,
+      category: category2,
       status: "skip",
       message: "No HTTP requests were made during this run, so interference could not be evaluated",
       details: { requests: 0, standaloneScan, discoveryWarnings, networkContext }
@@ -51876,9 +52007,9 @@ async function check23(ctx) {
   const isFailure = (r) => isFailedRecord(r) || blockCorrelated && r.blocked === true;
   const volumeCorrelated = failureTrend.correlated || blockCorrelated;
   const blockedResponses = records.filter((r) => r.blocked === true).length;
-  const interferenceEvents = summary.stalledBodies + summary.challengePages;
+  const interferenceEvents = summary2.stalledBodies + summary2.challengePages;
   const failed = records.filter(isFailure).length;
-  const visibleOnly = interferenceEvents === 0 && summary.fetchErrors === 0 && blockCorrelated && records.filter((r) => r.blocked === true).every((r) => r.status === 429);
+  const visibleOnly = interferenceEvents === 0 && summary2.fetchErrors === 0 && blockCorrelated && records.filter((r) => r.blocked === true).every((r) => r.status === 429);
   const challengePagesServedAs200 = records.filter((r) => r.challenge !== void 0 && r.status !== null && r.status >= 200 && r.status < 300).length;
   const samples = {
     stalled: records.filter((r) => r.outcome === "stalled-body").slice(0, MAX_SAMPLE_URLS).map((r) => r.url),
@@ -51896,38 +52027,38 @@ async function check23(ctx) {
     limitedEvidenceRequests: LIMITED_EVIDENCE_REQUESTS
   };
   const baseDetails = {
-    requests: summary.requests,
-    stalledBodies: summary.stalledBodies,
-    challengePages: summary.challengePages,
+    requests: summary2.requests,
+    stalledBodies: summary2.stalledBodies,
+    challengePages: summary2.challengePages,
     challengePagesServedAs200,
-    fetchErrors: summary.fetchErrors,
+    fetchErrors: summary2.fetchErrors,
     blockedResponses,
     failedRequests: failed,
-    failureRate: Math.round(failed / summary.requests * 100),
+    failureRate: Math.round(failed / summary2.requests * 100),
     volumeCorrelated,
     failureTrend,
     blockTrend,
     samples,
     standaloneScan,
-    limitedEvidence: summary.requests < LIMITED_EVIDENCE_REQUESTS,
+    limitedEvidence: summary2.requests < LIMITED_EVIDENCE_REQUESTS,
     networkContext,
     thresholds,
     discoveryWarnings
   };
   if (interferenceEvents === 0 && !volumeCorrelated) {
     const notes = [];
-    if (summary.fetchErrors > 0) {
-      notes.push(`${summary.fetchErrors} failed to fetch (not volume-correlated)`);
+    if (summary2.fetchErrors > 0) {
+      notes.push(`${summary2.fetchErrors} failed to fetch (not volume-correlated)`);
     }
-    if (summary.requests < LIMITED_EVIDENCE_REQUESTS) {
-      notes.push(`limited evidence: only ${pluralize(summary.requests, "request")} observed`);
+    if (summary2.requests < LIMITED_EVIDENCE_REQUESTS) {
+      notes.push(`limited evidence: only ${pluralize(summary2.requests, "request")} observed`);
     }
     const suffix = notes.length > 0 ? `; ${notes.join("; ")}` : "";
     return {
       id,
-      category,
+      category: category2,
       status: "pass",
-      message: `No bot-protection interference observed across ${pluralize(summary.requests, "request")}${suffix}`,
+      message: `No bot-protection interference observed across ${pluralize(summary2.requests, "request")}${suffix}`,
       details: { ...baseDetails, onsetRequest: null, postOnsetFailureRate: null }
     };
   }
@@ -51939,19 +52070,19 @@ async function check23(ctx) {
   const postOnset = records.slice(onsetIndex);
   const postOnsetFailures = postOnset.filter(isFailure).length;
   const postOnsetFailureRate = postOnset.length > 0 ? postOnsetFailures / postOnset.length : 0;
-  const sustained = !visibleOnly && (failed >= MIN_POST_ONSET_FAILURES && failed / summary.requests >= SUSTAINED_FAILURE_RATE || postOnset.length >= MIN_POST_ONSET_REQUESTS && postOnsetFailures >= MIN_POST_ONSET_FAILURES && postOnsetFailureRate >= SUSTAINED_FAILURE_RATE);
+  const sustained = !visibleOnly && (failed >= MIN_POST_ONSET_FAILURES && failed / summary2.requests >= SUSTAINED_FAILURE_RATE || postOnset.length >= MIN_POST_ONSET_REQUESTS && postOnsetFailures >= MIN_POST_ONSET_FAILURES && postOnsetFailureRate >= SUSTAINED_FAILURE_RATE);
   const affectedChecks = [
     ...new Set(postOnset.map((r) => r.checkId).filter((c) => c !== void 0))
   ];
   const vantageNote = vantage ? `; scanned from ${vantage}` : "";
-  const kinds = describeKinds(summary.stalledBodies, summary.challengePages, summary.fetchErrors, blockCorrelated ? blockedResponses : 0);
+  const kinds = describeKinds(summary2.stalledBodies, summary2.challengePages, summary2.fetchErrors, blockCorrelated ? blockedResponses : 0);
   let message;
   if (visibleOnly) {
     message = `Rate limiting engaged after request #${records[onsetIndex].seq}: ${postOnsetFailures} of ${postOnset.length} remaining requests returned HTTP 429 with no Retry-After (explicit, so visible to agents; reported as intermittent rather than sustained interference)${vantageNote}`;
   } else if (sustained) {
     message = `Sustained interference: after request #${records[onsetIndex].seq}, ${postOnsetFailures} of ${postOnset.length} requests (${Math.round(postOnsetFailureRate * 100)}%) were challenged, stalled, denied, or failed (${kinds})${vantageNote}`;
   } else if (interferenceEvents > 0) {
-    message = `Intermittent interference: ${failed} of ${summary.requests} requests were challenged, stalled, denied, or failed (${kinds})${vantageNote}`;
+    message = `Intermittent interference: ${failed} of ${summary2.requests} requests were challenged, stalled, denied, or failed (${kinds})${vantageNote}`;
   } else if (failureTrend.correlated) {
     message = `Failures climbed as the scan progressed: ${failureTrend.earlyEvents} of ${failureTrend.earlyRequests} early requests failed vs ${failureTrend.lateEvents} of ${failureTrend.lateRequests} late requests across ${pluralize(failureTrend.lateChecksSpanned, "check")} (no challenge pages or stalled bodies observed)${vantageNote}`;
   } else {
@@ -51959,7 +52090,7 @@ async function check23(ctx) {
   }
   return {
     id,
-    category,
+    category: category2,
     status: sustained ? "fail" : "warn",
     message,
     details: {
@@ -52122,8 +52253,8 @@ function countByStatus(items, warnCoefficient) {
   let pass = 0;
   let warn = 0;
   let total = 0;
-  for (const item of items) {
-    const s = item.status;
+  for (const item2 of items) {
+    const s = item2.status;
     if (s === "pass") {
       pass++;
       total++;
@@ -52162,10 +52293,10 @@ function tabbedContentExtractor(result, weight) {
   const d = result.details;
   if (!d)
     return void 0;
-  const pages = d.tabbedPages;
-  if (!pages || pages.length === 0)
+  const pages2 = d.tabbedPages;
+  if (!pages2 || pages2.length === 0)
     return void 0;
-  return countByStatus(pages, weight.warnCoefficient);
+  return countByStatus(pages2, weight.warnCoefficient);
 }
 function sectionHeaderExtractor(result, weight) {
   const d = result.details;
@@ -52380,9 +52511,9 @@ function botProtectionExtractor(result, weight) {
   const thresholds = d.thresholds;
   const sustained = thresholds?.sustainedFailureRate ?? 0.5;
   const warnCoeff = weight.warnCoefficient ?? 0.5;
-  const severity = Math.min(1, failed / requests / sustained);
+  const severity2 = Math.min(1, failed / requests / sustained);
   return {
-    proportion: warnCoeff + (1 - warnCoeff) * (1 - severity),
+    proportion: warnCoeff + (1 - warnCoeff) * (1 - severity2),
     tested: 1
   };
 }
@@ -52782,10 +52913,10 @@ var DIAGNOSTIC_DEFINITIONS = [
     message: (results) => {
       const findings = collectFlatteningFindings(results);
       const shown = findings.slice(0, 3);
-      const pages = shown.map((f) => `${f.url}: ${f.symptoms.map((s) => `${s.direction} (${s.evidence})`).join("; ")}`).join(". ");
+      const pages2 = shown.map((f) => `${f.url}: ${f.symptoms.map((s) => `${s.direction} (${s.evidence})`).join("; ")}`).join(". ");
       const more = findings.length > shown.length ? ` And ${findings.length - shown.length} more.` : "";
       const noun = findings.length === 1 ? "page shows" : "pages show";
-      return `${findings.length} generated ${noun} several symptoms of the same flattening problem. ${pages}.${more} Each check flags one symptom, but the cause is shared: the markdown variant is a second rendering pipeline, and it needs the same QA the HTML pipeline gets.`;
+      return `${findings.length} generated ${noun} several symptoms of the same flattening problem. ${pages2}.${more} Each check flags one symptom, but the cause is shared: the markdown variant is a second rendering pipeline, and it needs the same QA the HTML pipeline gets.`;
     },
     resolution: "Treat these as one pipeline problem rather than separate findings. Review the generator that produces the agent-facing representation of the affected pages for how it dumps widget data, whether it inherits UI pagination or a default filter, and how it writes links, then re-run embedded-data-serialization, single-fetch-completeness, markdown-content-parity, and markdown-link-portability together on those pages."
   },
@@ -52861,8 +52992,8 @@ var DIAGNOSTIC_DEFINITIONS = [
     severity: "info",
     triggers: (results) => {
       for (const result of results.values()) {
-        const warnings = result.details?.discoveryWarnings;
-        if (warnings?.some((w2) => w2.includes("gzipped sitemap")))
+        const warnings3 = result.details?.discoveryWarnings;
+        if (warnings3?.some((w2) => w2.includes("gzipped sitemap")))
           return true;
       }
       return false;
@@ -52870,10 +53001,10 @@ var DIAGNOSTIC_DEFINITIONS = [
     message: (results) => {
       const urls = [];
       for (const result of results.values()) {
-        const warnings = result.details?.discoveryWarnings;
-        if (!warnings)
+        const warnings3 = result.details?.discoveryWarnings;
+        if (!warnings3)
           continue;
-        for (const w2 of warnings) {
+        for (const w2 of warnings3) {
           if (w2.includes("gzipped sitemap")) {
             const match = w2.match(/:\s*(.+)$/);
             if (match)
@@ -53104,13 +53235,13 @@ var RESOLUTION_TEMPLATES = {
   },
   "tabbed-content-serialization": {
     warn: (d) => {
-      const pages = d.tabbedPages;
-      const warnCount2 = pages?.filter((p) => p.status === "warn").length ?? 0;
+      const pages2 = d.tabbedPages;
+      const warnCount2 = pages2?.filter((p) => p.status === "warn").length ?? 0;
       return `Tabbed content on ${warnCount2} pages serializes to 50K-100K characters. Consider breaking tab variants into separate pages or providing a mechanism for agents to request specific variants.`;
     },
     fail: (d) => {
-      const pages = d.tabbedPages;
-      const failCount = pages?.filter((p) => p.status === "fail").length ?? 0;
+      const pages2 = d.tabbedPages;
+      const failCount = pages2?.filter((p) => p.status === "fail").length ?? 0;
       return `Tabbed content on ${failCount} pages serializes to over 100K characters. Agents see only the first few tab variants; content in later tabs is truncated. Break variants into separate pages.`;
     }
   },
@@ -53191,8 +53322,8 @@ function architectureNote(d) {
   const maxRatio = d.architectureSignatureMaxRatio;
   if (count2 === 0 || maxRatio === void 0)
     return "";
-  const pages = count2 === 1 ? "page ships" : "pages ship";
-  return ` ${count2} of the oversized ${pages} many times more bytes than content (up to ~${maxRatio}:1). That ratio is an architecture signature (hydration payloads, embedded duplicate content), so the fix lives in framework configuration, not in the docs themselves.`;
+  const pages2 = count2 === 1 ? "page ships" : "pages ship";
+  return ` ${count2} of the oversized ${pages2} many times more bytes than content (up to ~${maxRatio}:1). That ratio is an architecture signature (hydration payloads, embedded duplicate content), so the fix lives in framework configuration, not in the docs themselves.`;
 }
 function completenessReasons(d, kind) {
   const r = d.reasons;
@@ -53309,14 +53440,14 @@ function getPageItems(details2, checkId) {
   if (!Array.isArray(arr) || arr.length === 0)
     return void 0;
   const statusMapper = STATUS_MAPPERS[checkId] ?? defaultStatusMapper;
-  return arr.filter((item) => typeof item.url === "string").map((item) => ({
-    url: item.url,
-    status: statusMapper(item)
+  return arr.filter((item2) => typeof item2.url === "string").map((item2) => ({
+    url: item2.url,
+    status: statusMapper(item2)
   }));
 }
-function defaultStatusMapper(item) {
-  if (typeof item.status === "string")
-    return item.status;
+function defaultStatusMapper(item2) {
+  if (typeof item2.status === "string")
+    return item2.status;
   return "skip";
 }
 var PAGE_ARRAY_FIELDS = {
@@ -53325,8 +53456,8 @@ var PAGE_ARRAY_FIELDS = {
   "cache-header-hygiene": "endpointResults"
 };
 var STATUS_MAPPERS = {
-  "content-negotiation": (item) => {
-    switch (item.classification) {
+  "content-negotiation": (item2) => {
+    switch (item2.classification) {
       case "markdown-with-correct-type":
         return "pass";
       case "markdown-with-wrong-type":
@@ -53337,13 +53468,13 @@ var STATUS_MAPPERS = {
         return "skip";
     }
   },
-  "markdown-url-support": (item) => {
-    if (item.skipped)
+  "markdown-url-support": (item2) => {
+    if (item2.skipped)
       return "skip";
-    return item.supported ? "pass" : "fail";
+    return item2.supported ? "pass" : "fail";
   },
-  "http-status-codes": (item) => {
-    switch (item.classification) {
+  "http-status-codes": (item2) => {
+    switch (item2.classification) {
       case "correct-error":
         return "pass";
       case "soft-404":
@@ -53352,8 +53483,8 @@ var STATUS_MAPPERS = {
         return "skip";
     }
   },
-  "redirect-behavior": (item) => {
-    switch (item.classification) {
+  "redirect-behavior": (item2) => {
+    switch (item2.classification) {
       case "no-redirect":
       case "same-host":
         return "pass";
@@ -53365,8 +53496,8 @@ var STATUS_MAPPERS = {
         return "skip";
     }
   },
-  "auth-gate-detection": (item) => {
-    switch (item.classification) {
+  "auth-gate-detection": (item2) => {
+    switch (item2.classification) {
       case "accessible":
         return "pass";
       case "soft-auth-gate":
@@ -53378,28 +53509,28 @@ var STATUS_MAPPERS = {
         return "skip";
     }
   },
-  "llms-txt-directive-html": (item) => {
-    if (item.error)
+  "llms-txt-directive-html": (item2) => {
+    if (item2.error)
       return "skip";
-    if (!item.found)
+    if (!item2.found)
       return "fail";
-    if (typeof item.positionPercent === "number" && item.positionPercent > 50)
+    if (typeof item2.positionPercent === "number" && item2.positionPercent > 50)
       return "warn";
     return "pass";
   },
-  "llms-txt-directive-md": (item) => {
-    if (item.error)
+  "llms-txt-directive-md": (item2) => {
+    if (item2.error)
       return "skip";
-    if (!item.found)
+    if (!item2.found)
       return "fail";
-    if (typeof item.positionPercent === "number" && item.positionPercent > 50)
+    if (typeof item2.positionPercent === "number" && item2.positionPercent > 50)
       return "warn";
     return "pass";
   },
-  "section-header-quality": (item) => {
-    if (item.hasGenericMajority)
+  "section-header-quality": (item2) => {
+    if (item2.hasGenericMajority)
       return "fail";
-    if (item.hasCrossGroupGeneric)
+    if (item2.hasCrossGroupGeneric)
       return "warn";
     return "pass";
   }
@@ -53441,20 +53572,20 @@ function computeTagScores(report, checkScores) {
       const items = getPageItems(result.details, result.id);
       if (!items)
         continue;
-      const tagItems = items.filter((item) => urls.has(item.url));
+      const tagItems = items.filter((item2) => urls.has(item2.url));
       if (tagItems.length === 0)
         continue;
       let pass = 0;
       let warn = 0;
       let total = 0;
-      for (const item of tagItems) {
-        if (item.status === "pass") {
+      for (const item2 of tagItems) {
+        if (item2.status === "pass") {
           pass++;
           total++;
-        } else if (item.status === "warn") {
+        } else if (item2.status === "warn") {
           warn++;
           total++;
-        } else if (item.status === "fail") {
+        } else if (item2.status === "fail") {
           total++;
         }
       }
@@ -53695,10 +53826,10 @@ function untaggedScores(report) {
 function pagesByCheck(tags) {
   const checks = /* @__PURE__ */ new Map();
   for (const tag of tags) {
-    for (const { checkId, pages } of tag.checks) {
+    for (const { checkId, pages: pages2 } of tag.checks) {
       const urls = checks.get(checkId) ?? /* @__PURE__ */ new Map();
       checks.set(checkId, urls);
-      for (const page of pages) {
+      for (const page of pages2) {
         const status = toStatus(page.status);
         const before = urls.get(page.url);
         if (before === void 0 || RANK[status] > RANK[before]) urls.set(page.url, status);
@@ -53721,7 +53852,7 @@ function toChecks(report, score) {
   }));
 }
 function runnerOptions(config) {
-  const { checks, skipChecks, options = {}, pages } = config;
+  const { checks, skipChecks, options = {}, pages: pages2 } = config;
   const { thresholds, transferThresholds: transferThresholds2 } = options;
   return {
     ...options,
@@ -53732,7 +53863,7 @@ function runnerOptions(config) {
     },
     ...checks && { checkIds: checks },
     ...skipChecks && { skipCheckIds: skipChecks },
-    ...pages && { curatedPages: pages, samplingStrategy: "curated" }
+    ...pages2 && { curatedPages: pages2, samplingStrategy: "curated" }
   };
 }
 async function run(runner, input2, deps) {
@@ -53757,41 +53888,31 @@ async function run(runner, input2, deps) {
 }
 function sectionTable(tags) {
   if (!isObject(tags)) return [];
-  const rows = Object.entries(tags).flatMap(
-    ([tag, value]) => isObject(value) ? [`| ${cell2(tag)} | ${points(value.score)} | ${cell2(value.grade)} | ${points(value.pageCount)} |`] : []
-  );
+  const rows = Object.entries(tags).flatMap(([tag, value]) => isObject(value) ? [[tag, points(value.score), text(value.grade), points(value.pageCount)]] : []);
   if (rows.length === 0) return [];
-  return [
-    "### Score by section",
-    "",
-    "| Section | Score | Grade | Pages |",
-    "| --- | --- | --- | --- |",
-    ...rows,
-    ""
-  ];
+  const columns = ["Section", "Score", "Grade", "Pages"];
+  return [{ kind: "table", heading: "Score by section", columns, rows }];
 }
 function diagnosticList(diagnostics) {
   if (!Array.isArray(diagnostics)) return [];
-  const items = diagnostics.filter(isObject).flatMap((item) => {
-    const resolution = inline(shorten(text(item.resolution)));
-    return [
-      `- **${inline(shorten(text(item.severity)))}:** ${inline(shorten(text(item.message)))}`,
-      ...resolution === "" ? [] : [`  - What to do: ${resolution}`]
-    ];
-  });
-  return items.length === 0 ? [] : ["### Diagnostics", "", ...items, ""];
+  const items = diagnostics.filter(isObject).map((item2) => ({
+    severity: text(item2.severity),
+    message: text(item2.message),
+    resolution: text(item2.resolution)
+  }));
+  return items.length === 0 ? [] : [{ kind: "findings", heading: "Diagnostics", items }];
 }
-function renderDetail(raw) {
+function detail(raw) {
   const score = isObject(raw) ? raw.score : void 0;
-  if (!isObject(score)) return "";
-  return [...sectionTable(score.tagScores), ...diagnosticList(score.diagnostics)].join("\n");
+  if (!isObject(score)) return [];
+  return [...sectionTable(score.tagScores), ...diagnosticList(score.diagnostics)];
 }
 function createAfdocs(runner) {
   return {
     id: "afdocs",
     sendsUrlsTo: null,
     run: (input2, deps) => run(runner, input2, deps),
-    renderDetail
+    detail
   };
 }
 var afdocs = createAfdocs(runChecks);
@@ -53883,9 +54004,9 @@ var validateArPractice = (input2) => {
   throw new ValidationError(`Invalid AR practice id: ${input2}. Use the form AR-FIND-01.`);
 };
 var validateCategory = (input2) => {
-  const category = input2.trim().toLowerCase();
-  if (CATEGORY.test(category))
-    return category;
+  const category2 = input2.trim().toLowerCase();
+  if (CATEGORY.test(category2))
+    return category2;
   throw new ValidationError(`Invalid category: ${input2}. Use a category key such as agent_protocols.`);
 };
 var validateMethodologyVersion = (input2) => {
@@ -54244,7 +54365,7 @@ var STATUSES2 = /* @__PURE__ */ new Map([
   ["fail", "fail"],
   ["skip", "skip"]
 ]);
-function link2(detailUrl) {
+function link(detailUrl) {
   const url = URL.parse(text(detailUrl));
   return url?.protocol === "https:" && url.host === HOST ? url.href : null;
 }
@@ -54257,7 +54378,7 @@ function toCheck(checkpoint2) {
     checkId,
     status: checkpoint2.applicable === false ? "skip" : STATUSES2.get(checkpoint2.status) ?? "error",
     message: text(checkpoint2.details),
-    link: link2(checkpoint2.detail_url),
+    link: link(checkpoint2.detail_url),
     pages: []
   };
 }
@@ -54285,9 +54406,9 @@ function exposureChecks(exposure) {
 function categoryChecks(categories) {
   if (!Array.isArray(categories)) return null;
   const checks = [];
-  for (const category of categories) {
-    if (!isObject(category) || !Array.isArray(category.checkpoints)) return null;
-    for (const checkpoint2 of category.checkpoints) {
+  for (const category2 of categories) {
+    if (!isObject(category2) || !Array.isArray(category2.checkpoints)) return null;
+    for (const checkpoint2 of category2.checkpoints) {
       const check24 = toCheck(checkpoint2);
       if (check24 === null) return null;
       checks.push(check24);
@@ -54330,18 +54451,18 @@ async function run2(input2, deps) {
     raw: done.data
   };
 }
-function renderDetail2(raw) {
+function detail2(raw) {
   const categories = isObject(raw) ? raw.categories : void 0;
-  if (!Array.isArray(categories)) return "";
-  const rows = categories.filter(isObject).map((item) => `| ${cell2(item.label)} | ${points(item.score)}/${points(item.max_score)} |`);
-  if (rows.length === 0) return "";
-  return ["### Score by category", "", "| Category | Score |", "| --- | --- |", ...rows, ""].join("\n");
+  if (!Array.isArray(categories)) return [];
+  const rows = categories.filter(isObject).map((item2) => [text(item2.label), `${points(item2.score)}/${points(item2.max_score)}`]);
+  if (rows.length === 0) return [];
+  return [{ kind: "table", heading: "Score by category", columns: ["Category", "Score"], rows }];
 }
 var isagentready = {
   id: "isagentready",
   sendsUrlsTo: HOST,
   run: run2,
-  renderDetail: renderDetail2
+  detail: detail2
 };
 
 // src/adapters/isitagentready.ts
@@ -54354,14 +54475,14 @@ function isResponse(value) {
   return isObject(value) && isObject(value.checks) && Object.values(value.checks).every(isObject);
 }
 async function scanUrl(url, deps) {
-  const answer = await deps.fetch(ENDPOINT, {
+  const answer2 = await deps.fetch(ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url }),
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
-  if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
-  const body = await answer.text();
+  if (!answer2.ok) throw new Error(`HTTP ${answer2.status}`);
+  const body = await answer2.text();
   let data;
   try {
     data = JSON.parse(body);
@@ -54446,37 +54567,35 @@ async function run3(input2, deps) {
 function links(requirement) {
   const specs = Array.isArray(requirement.specUrls) ? requirement.specUrls : [];
   return [
-    ...specs.map((url) => ["spec", url]),
-    ["skill", requirement.skillUrl]
-  ].flatMap(([label, url]) => {
-    const href = text(url);
-    return webUrl(href) === null ? [] : [link(label, href)];
-  }).join(", ");
+    ...specs.map((url) => ({ label: "spec", url: text(url) })),
+    { label: "skill", url: text(requirement.skillUrl) }
+  ].filter(({ url }) => url !== "");
 }
-function renderDetail3(raw, primary) {
-  if (!isObject(raw)) return "";
+function detail3(raw, primary) {
+  if (!isObject(raw)) return [];
   if (!Object.hasOwn(raw, primary)) {
-    return "The primary URL did not answer, so there is no level and no list of what the next one requires.\n";
+    return [{
+      kind: "note",
+      text: "The primary URL did not answer, so there is no level and no list of what the next one requires."
+    }];
   }
   const response = raw[primary];
   const next = isObject(response) ? response.nextLevel : void 0;
-  if (!isObject(next) || !Array.isArray(next.requirements)) return "";
-  const rows = next.requirements.filter(isObject).map((item) => `| ${cell2(item.check)} | ${cell2(item.shortPrompt)} | ${links(item)} |`);
-  if (rows.length === 0) return "";
-  return [
-    `### To reach Level ${inline(shorten(String(next.target)))}: ${inline(shorten(text(next.name)))}`,
-    "",
-    "| Check | What to do | Links |",
-    "| --- | --- | --- |",
-    ...rows,
-    ""
-  ].join("\n");
+  if (!isObject(next) || !Array.isArray(next.requirements)) return [];
+  const rows = next.requirements.filter(isObject).map((item2) => [text(item2.check), text(item2.shortPrompt), links(item2)]);
+  if (rows.length === 0) return [];
+  return [{
+    kind: "table",
+    heading: `To reach Level ${String(next.target)}: ${text(next.name)}`,
+    columns: ["Check", "What to do", "Links"],
+    rows
+  }];
 }
 var isitagentready = {
   id: "isitagentready",
   sendsUrlsTo: "isitagentready.com",
   run: run3,
-  renderDetail: renderDetail3
+  detail: detail3
 };
 
 // src/render/badge.ts
@@ -54504,16 +54623,16 @@ var WIDTHS = {
   8: 7,
   9: 7
 };
-function textWidth(text4) {
-  return [...text4].reduce((total, character) => total + WIDTHS[character], 0);
+function textWidth(text6) {
+  return [...text6].reduce((total, character) => total + WIDTHS[character], 0);
 }
 function color({ fail, warn, applicable }) {
   if (applicable === 0) return "#9f9f9f";
   if (fail > 0) return "#e05d44";
   return warn > 0 ? "#dfb317" : "#4c1";
 }
-function words(text4, left, width) {
-  return `<text x="${left + width / 2}" y="14" textLength="${textWidth(text4)}">${text4}</text>`;
+function words(text6, left, width) {
+  return `<text x="${left + width / 2}" y="14" textLength="${textWidth(text6)}">${text6}</text>`;
 }
 function renderBadge({ tally }) {
   const value = tally.applicable === 0 ? "n/a" : `${tally.pass}/${tally.applicable}`;
@@ -54534,10 +54653,177 @@ function renderBadge({ tally }) {
   ].join("\n");
 }
 
-// src/render/json.ts
-function renderJson(report) {
-  return `${JSON.stringify(report, null, 2)}
+// src/jobs.ts
+var SEVERITIES2 = ["high", "medium", "low", null];
+function rank(severity2) {
+  return SEVERITIES2.indexOf(severity2);
+}
+function bySeverity(rows) {
+  return rows.toSorted((a, b) => rank(a.severity) - rank(b.severity));
+}
+function jobsOf(report, jobs) {
+  const failing = bySeverity(
+    report.rows.filter((row) => row.verdict === "fail" && row.accepted === void 0)
+  );
+  return jobs.flatMap(({ id, title }) => {
+    const rows = failing.filter((row) => row.job === id);
+    const [worst] = rows;
+    return worst === void 0 ? [] : [{ id, title, severity: worst.severity, rows }];
+  }).toSorted((a, b) => rank(a.severity) - rank(b.severity));
+}
+
+// src/render/html-style.ts
+var STYLE = `:root{color-scheme:light;--ink:#0E1F43;--soft:#55617A;--line:#E3DECF;--strong:#D7D1BF;--accent:#D96200}
+*{box-sizing:border-box}
+body{margin:0;background:#EFEBE0;color:var(--ink);font:14px/1.6 Sora,system-ui,sans-serif;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+main{max-width:1120px;min-height:100vh;margin:0 auto;padding:48px;background:#F4F1EA}
+section+section{margin-top:56px}
+h1{max-width:18em;margin:8px 0 32px;font-size:48px;font-weight:800;line-height:1.12;letter-spacing:-.02em}
+h2{margin:0 0 8px;font-size:28px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+h3{margin:28px 0 8px;font-size:18px;font-weight:700}
+h4{margin:20px 0 8px;font-size:14px;font-weight:700}
+p{margin:0}
+b{font-weight:700}
+small{font-size:inherit;font-weight:400;color:var(--soft)}
+ul{margin:4px 0;padding-left:20px}
+a{color:inherit;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+.target{font-size:15px;font-weight:600;color:var(--soft)}
+.target a{color:var(--ink)}
+.intro{max-width:52em;margin-bottom:20px;color:var(--soft)}
+.dot{display:inline-block;font-style:normal;line-height:1}
+.card{padding:24px;background:#FFFFFF;border:1px solid var(--line);border-radius:12px}
+.bar{display:flex;gap:3px;height:28px;margin-bottom:16px;border-radius:6px;overflow:hidden}
+.bar span{min-width:4px;flex-basis:0}
+.bar .fail{background:#DD2E44}
+.bar .warn{background:#F9C937}
+.bar .pass{background:#1F8A5B}
+.bar .skip{background:#FFFFFF;border:1px solid #8A8675;border-radius:0 6px 6px 0}
+.bar .skip:first-child{border-radius:6px}
+.tally ul{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0;padding:0;list-style:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:32px}
+.cards h2{margin:0 0 8px;font-size:15px;letter-spacing:0}
+.cards p{color:var(--soft)}
+.cards .figure{margin-bottom:8px;font-size:32px;font-weight:800;line-height:1.25;color:var(--ink)}
+.figure small{font-size:15px}
+.meter{height:8px;margin-bottom:12px;background:var(--line);border-radius:2px}
+.meter span{display:block;height:100%;background:var(--ink);border-radius:2px}
+summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px 12px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open]>summary::after{margin-bottom:-4px;transform:rotate(225deg)}
+.jobs{background:#FFFFFF;border:1px solid var(--line);border-radius:12px}
+.job+.job{border-top:1px solid var(--strong)}
+.job>summary{padding:20px 24px}
+.job .number{flex:none;width:40px;font-size:24px;font-weight:800}
+.job .name{flex:1;font-size:18px;font-weight:700;line-height:1.35}
+.job>.rule{margin:0 24px 0 72px}
+.job>.rule:last-child{padding-bottom:28px}
+.tag{flex:none;padding:3px 8px;background:#F4F1EA;border:1px solid var(--line);border-radius:2px;font-size:12px;font-weight:700;color:var(--soft)}
+.tag.high{background:var(--ink);border-color:var(--ink);color:#FFFFFF}
+.rule{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.rule>.dot{flex:none;margin-top:4px}
+.rule>div{flex:1;min-width:0}
+.rule p,.rule li{color:var(--soft)}
+.rule b{color:var(--ink)}
+.rule .goal{margin-bottom:4px;font-style:normal}
+.links a{margin-left:6px;color:var(--ink)}
+.columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px;margin-top:20px}
+.scroll{overflow-x:auto;background:#FFFFFF;border:1px solid var(--line);border-radius:12px}
+table{width:100%;min-width:600px;border-collapse:collapse}
+th,td{padding:12px 14px;text-align:left;vertical-align:top;font-weight:400}
+thead th{background:#FAF8F3;font-size:12px;font-weight:700;color:var(--soft)}
+tbody tr{border-top:1px solid var(--line)}
+tbody th{width:46%}
+td ul{margin:0;padding-left:16px}
+td a{margin-right:6px}
+.category{margin-top:8px;background:#FAF8F3;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.category>summary:focus-visible,.category>.scroll:focus-visible{outline-offset:-2px}
+.category>summary{padding:12px 16px}
+.category .name{flex:none;width:112px;font-size:15px;font-weight:700;text-transform:capitalize}
+.category .dots{flex:1;font-size:15px;line-height:1.5}
+.category .counts{flex:none;max-width:40%;font-size:12px;color:var(--soft)}
+.category>.scroll{border-width:1px 0 0;border-radius:0}
+footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--strong);font-size:12px;color:var(--soft)}
+@media (max-width:760px){
+main{padding:20px}
+h1{font-size:34px}
+h2{font-size:24px}
+.columns{grid-template-columns:minmax(0,1fr)}
+.job>summary{flex-wrap:wrap;position:relative;padding:16px 44px 16px 16px}
+.job .number{width:24px}
+.job .name{flex:1 0 calc(100% - 32px)}
+.job .number+.name+.tag{margin-left:32px}
+.job>summary::after{position:absolute;top:24px;right:16px}
+.job>.rule{margin:0 16px}
+.category>summary{flex-wrap:wrap}
+.category .name{flex:1}
+.category .dots{order:1;flex:1 0 100%}
+.category .counts{order:2;flex:1 0 100%;max-width:none}
+}
+@media print{
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{max-width:none;padding:0}
+details::details-content{content-visibility:visible;block-size:auto}
+.scroll{overflow:visible}
+.rule,tr{break-inside:avoid}
+}
 `;
+
+// src/render/markdown.ts
+var ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
+var MESSAGE_CAP = 1e3;
+function shorten3(text6) {
+  if (text6.length <= MESSAGE_CAP) return text6;
+  return `${text6.slice(0, MESSAGE_CAP).replace(/[\uD800-\uDBFF]$/, "")}\u2026`;
+}
+function inline(text6) {
+  return text6.replace(/\s+/g, " ").replace(/[\\[\]]/g, "\\$&").replace(/[&<>]/g, (found) => ENTITIES[found]);
+}
+function cell(text6) {
+  return inline(text6).replaceAll("|", "\\|");
+}
+function webUrl(url) {
+  const parsed = URL.parse(url);
+  if (parsed?.protocol !== "https:" && parsed?.protocol !== "http:") return null;
+  return parsed.href.replaceAll("##[", "##%5B").replace(/[|()]/g, (found) => `%${found.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+function link2(text6, url) {
+  const href = webUrl(url);
+  if (href === null) return inline(text6);
+  return `[${cell(text6)}](${href})`;
+}
+
+// src/render/detail.ts
+function text4(value) {
+  return inline(shorten3(value));
+}
+function tableCell(value) {
+  if (typeof value === "string") return cell(shorten3(value));
+  return value.filter(({ url }) => webUrl(url) !== null).map(({ label, url }) => link2(label, url)).join(", ");
+}
+function tableRow(cells) {
+  return `| ${cells.join(" | ")} |`;
+}
+function blockLines(block2) {
+  if (block2.kind === "note") return [text4(block2.text)];
+  const heading = [`#### ${text4(block2.heading)}`, ""];
+  if (block2.kind === "table") {
+    return [
+      ...heading,
+      tableRow(block2.columns.map(tableCell)),
+      tableRow(block2.columns.map(() => "---")),
+      ...block2.rows.map((cells) => tableRow(cells.map(tableCell)))
+    ];
+  }
+  return [...heading, ...block2.items.flatMap(({ severity: severity2, message, resolution }) => [
+    `- **${text4(severity2)}:** ${text4(message)}`,
+    ...resolution === "" ? [] : [`  - What to do: ${text4(resolution)}`]
+  ])];
+}
+function detailMarkdown(blocks) {
+  return blocks.map((block2) => blockLines(block2).join("\n")).join("\n\n");
 }
 
 // src/render/scorecard.ts
@@ -54553,8 +54839,12 @@ var DOTS = {
   skip: "\u26AA",
   error: "\u26AB"
 };
-var SEVERITIES2 = ["high", "medium", "low", null];
-var LEGEND = "Each dot is the scanner's own verdict: \u{1F7E2} pass, \u{1F7E1} warn, \u{1F534} fail, \u26AA skip (does not apply, or no verdict), \u26AB error (the scanner could not run the check). An empty cell means that the scanner does not check the rule or was unavailable. (n/m pages) means that n of the m pages the scanner tested fail; afdocs passes some checks on a threshold, so a passing rule can still have failing pages. \u2020 means that the answers differ with the pages judged: a site-wide rule varied between pages, or a scanner failed only pages that no passing scanner passed.";
+var SEVERITY_WORDS = {
+  high: "\u{1F534} High",
+  medium: "\u{1F7E1} Medium",
+  low: "\u26AA Low"
+};
+var LEGEND = (counts) => `Each dot is the scanner's own verdict: \u{1F7E2} pass, \u{1F7E1} warn, \u{1F534} fail, \u26AA skip (does not apply, or no verdict), \u26AB error (the scanner could not run the check). An empty cell means that the scanner does not check the rule or was unavailable. ${counts} means that n of the m pages the scanner tested fail; afdocs passes some checks on a threshold, so a passing rule can still have failing pages. \u2020 means that the answers differ with the pages judged: a site-wide rule varied between pages, or a scanner failed only pages that no passing scanner passed.`;
 var ACCEPTED_LEGEND = "\u2611\uFE0F accepted by the site owner (not counted).";
 var SUMMARY_CAP_BYTES = 1e6;
 function cellsOf(row) {
@@ -54574,15 +54864,15 @@ function scopeWords(report, { scanner, scope, scopeCount, headline: headline4 })
     return headline4 !== null && total > 1 ? `first URL; ${urls} scanned` : urls;
   }
   if (scope !== "page-list") return "site";
-  const pages = scopeCount ?? Math.max(
+  const pages2 = scopeCount ?? Math.max(
     0,
     ...[...report.rows, ...report.unmapped].map((row) => row.cells[scanner]?.testedPages ?? 0)
   );
-  return pages === 0 ? "pages" : count(pages, "page");
+  return pages2 === 0 ? "pages" : count(pages2, "page");
 }
 function headlineWords(headline4) {
   if (headline4 === null) return "no score";
-  return headline4.kind === "level" ? `Level ${headline4.level} \u2014 ${inline(shorten(headline4.name))}` : `${inline(shorten(headline4.grade))} \xB7 ${headline4.score}`;
+  return headline4.kind === "level" ? `Level ${headline4.level} \u2014 ${inline(shorten3(headline4.name))}` : `${inline(shorten3(headline4.grade))} \xB7 ${headline4.score}`;
 }
 function firstUrlMissing(report, { unanswered = [] }) {
   return unanswered.some(({ url }) => url === report.target.primary);
@@ -54590,18 +54880,29 @@ function firstUrlMissing(report, { unanswered = [] }) {
 function scannerLine(report, scanner) {
   const { name, site } = SCANNERS[scanner.scanner];
   const score = firstUrlMissing(report, scanner) ? "no score; the first URL did not answer" : headlineWords(scanner.headline);
-  const found = scanner.available ? `${score} (${scopeWords(report, scanner)})` : `unavailable: ${inline(shorten(scanner.reason))}`;
-  return `- ${link(name, site)}: ${found}`;
+  const found = scanner.available ? `${score} (${scopeWords(report, scanner)})` : `unavailable: ${inline(shorten3(scanner.reason))}`;
+  return `- ${link2(name, site)}: ${found}`;
 }
 function block(heading, lines) {
   return lines.length === 0 ? [] : [heading, "", ...lines, ""];
 }
+function collapsed2(title, total, lines) {
+  if (lines.length === 0) return [];
+  return [
+    `<details><summary><b>${title}${total === null ? "" : ` (${total})`}</b></summary>`,
+    "",
+    lines.join("\n").trimEnd(),
+    "",
+    "</details>",
+    ""
+  ];
+}
 function pageCount({ failingPages, testedPages }) {
   return failingPages > 0 && testedPages > 1 ? ` (${failingPages}/${testedPages} pages)` : "";
 }
-function warnCount({ pages, failingPages, testedPages }) {
+function warnCount({ pages: pages2, failingPages, testedPages }) {
   if (testedPages <= 1) return "";
-  const warned = pages.filter((page) => page.status === "warn").length;
+  const warned = pages2.filter((page) => page.status === "warn").length;
   const counts = [
     ...failingPages > 0 ? [`${failingPages}/${testedPages} pages fail`] : [],
     ...warned > 0 ? [`${warned}/${testedPages} pages warn`] : []
@@ -54612,58 +54913,79 @@ var PROBLEMS = {
   fail: { word: "Failing", pages: pageCount },
   warn: { word: "Warning", pages: warnCount }
 };
-function quoted2(text4) {
-  return text4.trim() === "" ? "(no message)" : cell(shorten(text4));
+function quoted2(text6) {
+  return text6.trim() === "" ? "(no message)" : cell(shorten3(text6));
 }
-function severityWords({ severity }) {
-  return severity === null ? "" : ` (${severity})`;
+function severityWords({ severity: severity2 }) {
+  return severity2 === null ? "" : ` (${severity2})`;
 }
 function messageLine(lead, { message }) {
-  return `  - ${lead}${message === "" ? "" : `: ${inline(shorten(message))}`}`;
+  return `  - ${lead}${message === "" ? "" : `: ${inline(shorten3(message))}`}`;
 }
-function linkLines(row, cells) {
+function linksOf(row, cells) {
   const sources = [
     ...cells.map(([id, found]) => [SCANNERS[id].name, found.link ?? ""]),
     ...(row.verdict === "fail" ? row.references : []).map((url) => ["reference", url])
   ];
-  const links2 = /* @__PURE__ */ new Map();
+  const links3 = /* @__PURE__ */ new Map();
   for (const [label, url] of sources) {
     const href = webUrl(url);
-    if (href !== null && !links2.has(href)) links2.set(href, link(label, url));
+    if (href !== null && !links3.has(href)) links3.set(href, label);
   }
-  return links2.size === 0 ? [] : [`  - Links: ${[...links2.values()].join(", ")}`];
+  return [...links3].map(([href, label]) => ({ label, href }));
 }
-function pinLines({ acceptList }, { ruleId }) {
+function linkLines(row, cells) {
+  const links3 = linksOf(row, cells).map(({ label, href }) => link2(label, href));
+  return links3.length === 0 ? [] : [`  - Links: ${links3.join(", ")}`];
+}
+function brokenPins2({ acceptList }, { ruleId }) {
   const broken = (acceptList?.unmatchedPins ?? []).filter(({ rule }) => rule === ruleId);
   return SCANNER_IDS.flatMap((id) => {
     const own3 = broken.filter(({ scanner }) => scanner === id);
     const [first] = own3;
     if (first === void 0) return [];
-    return [
-      first.pinned.length === 0 ? `  - In the accept file, but the pin does not cover ${id}.` : `  - In the accept file, but ${id} says something that is not pinned.`,
-      ...first.pinned.map((message) => `    - Pinned: ${quoted2(message)}`),
-      ...own3.map(({ current }) => `    - Now: ${quoted2(current)}`)
-    ];
+    return [{
+      why: first.pinned.length === 0 ? `In the accept file, but the pin does not cover ${id}.` : `In the accept file, but ${id} says something that is not pinned.`,
+      pinned: first.pinned,
+      current: own3.map(({ current }) => current)
+    }];
   });
 }
+function pinLines(report, row) {
+  return brokenPins2(report, row).flatMap(({ why, pinned, current }) => [
+    `  - ${why}`,
+    ...pinned.map((message) => `    - Pinned: ${quoted2(message)}`),
+    ...current.map((message) => `    - Now: ${quoted2(message)}`)
+  ]);
+}
 function problemItem(report, row, verdict2, rules) {
-  const { word, pages } = PROBLEMS[verdict2];
+  const { word, pages: pages2 } = PROBLEMS[verdict2];
   const cells = cellsOf(row).filter(([, found]) => found.status === verdict2);
   const goal = rules.find((rule) => rule.id === row.ruleId)?.description;
   return [
     `- ${DOTS[verdict2]} **${word}: ${inline(row.title)}**${severityWords(row)}`,
     ...goal === void 0 ? [] : [`  - Goal: ${inline(goal)}`],
-    ...cells.map(([id, found]) => messageLine(`${id}${pages(found)}`, found)),
+    ...cells.map(([id, found]) => messageLine(`${id}${pages2(found)}`, found)),
     ...pinLines(report, row),
     ...linkLines(row, cells)
   ];
 }
-function bySeverity(rows) {
-  return rows.toSorted((a, b) => SEVERITIES2.indexOf(a.severity) - SEVERITIES2.indexOf(b.severity));
+function failures(report, open, rules) {
+  const lines = open.flatMap(({ title, rows }) => block(
+    `#### ${inline(title)}`,
+    rows.flatMap((row) => problemItem(report, row, "fail", rules))
+  ));
+  return collapsed2("Failing rules", open.flatMap(({ rows }) => rows).length, lines);
 }
-function problems(report, verdict2, rules) {
-  const rows = report.rows.filter((row) => row.verdict === verdict2 && row.accepted === void 0);
-  return bySeverity(rows).flatMap((row) => problemItem(report, row, verdict2, rules));
+function warnings(report, rules) {
+  const rows = bySeverity(
+    report.rows.filter((row) => row.verdict === "warn" && row.accepted === void 0)
+  );
+  return collapsed2(
+    "Warnings",
+    rows.length,
+    rows.flatMap((row) => problemItem(report, row, "warn", rules))
+  );
 }
 function acceptedScanners(row) {
   const cells = cellsOf(row).filter(
@@ -54681,8 +55003,11 @@ function acceptedScanners(row) {
 }
 function unusedEntries({ rows, acceptList }) {
   return (acceptList?.unused ?? []).map((id) => {
-    const row = rows.find(({ ruleId }) => ruleId === id);
-    return row.verdict === "pass" ? `- ${inline(row.title)} passes now. If it keeps passing, remove it from the accept file.` : `- ${inline(row.title)} was not judged this run, so its entry was not used.`;
+    const { title, verdict: verdict2 } = rows.find(({ ruleId }) => ruleId === id);
+    return {
+      title,
+      note: verdict2 === "pass" ? "passes now. If it keeps passing, remove it from the accept file." : "was not judged this run, so its entry was not used."
+    };
   });
 }
 function acceptedLines(report, { short }) {
@@ -54691,16 +55016,17 @@ function acceptedLines(report, { short }) {
     `  - Reason: ${quoted2(row.accepted.reason)}`,
     ...short ? [] : acceptedScanners(row)
   ]);
-  const unused = unusedEntries(report);
+  const unused = unusedEntries(report).map(({ title, note }) => `- ${inline(title)} ${note}`);
   if (unused.length === 0) return entries;
   return [...entries, ...entries.length === 0 ? [] : [""], "Not needed this run:", ...unused];
 }
-function disagreements(rows) {
-  const lines = rows.filter((row) => row.flag === "disagreement").flatMap((row) => cellsOf(row).map(([id, found], index2) => {
+function disagreements(all2) {
+  const rows = all2.filter((row) => row.flag === "disagreement");
+  const lines = rows.flatMap((row) => cellsOf(row).map(([id, found], index2) => {
     const title = index2 === 0 ? cell(row.title) : "";
-    return `| ${title} | ${id} | ${DOTS[found.status]} | ${cell(shorten(found.message))} |`;
+    return `| ${title} | ${id} | ${DOTS[found.status]} | ${cell(shorten3(found.message))} |`;
   }));
-  return lines.length === 0 ? [] : ["| Rule | Scanner | Result | Message |", "| --- | --- | --- | --- |", ...lines];
+  return collapsed2("Scanners disagree", rows.length, lines.length === 0 ? [] : ["| Rule | Scanner | Result | Message |", "| --- | --- | --- | --- |", ...lines]);
 }
 function marked(row, found) {
   return found.mixed || row.flag === "scope-difference" && found.status === "fail";
@@ -54712,10 +55038,10 @@ function statusCell(row, found) {
 function table(rows) {
   if (rows.length === 0) return [];
   const lines = rows.map((row, index2) => {
-    const category = row.category === rows[index2 - 1]?.category ? "" : cell(row.category);
+    const category2 = row.category === rows[index2 - 1]?.category ? "" : cell(row.category);
     const statuses = SCANNER_IDS.map((id) => statusCell(row, row.cells[id]));
     const title = `${cell(row.title)}${row.accepted === void 0 ? "" : " \u2611\uFE0F"}`;
-    return `| ${[category, title, ...statuses].join(" | ")} |`;
+    return `| ${[category2, title, ...statuses].join(" | ")} |`;
   });
   return [
     `| Category | Rule | ${SCANNER_IDS.join(" | ")} |`,
@@ -54724,91 +55050,112 @@ function table(rows) {
   ];
 }
 function badPages(row) {
-  const pages = /* @__PURE__ */ new Map();
+  const pages2 = /* @__PURE__ */ new Map();
   for (const [id, found] of cellsOf(row)) {
     for (const { url, status } of found.pages) {
       if (status !== "fail" && status !== "warn") continue;
       const key = pageKey(url);
-      const page = pages.get(key) ?? { url, status, scanners: [] };
-      pages.set(key, page);
+      const page = pages2.get(key) ?? { url, status, scanners: [] };
+      pages2.set(key, page);
       if (RANK[status] > RANK[page.status]) page.status = status;
       page.scanners.push(id);
     }
   }
-  return [...pages.values()].sort((a, b) => RANK[b.status] - RANK[a.status]);
+  return [...pages2.values()].sort((a, b) => RANK[b.status] - RANK[a.status]);
 }
 function pageLists(report, heading, cap) {
   return [...report.rows, ...report.unmapped].flatMap((row) => {
-    const pages = badPages(row);
-    const items = pages.slice(0, cap).map(
-      ({ url, status, scanners }) => `- ${DOTS[status]} ${link(url, url)} (${scanners.join(", ")})`
+    const pages2 = badPages(row);
+    const items = pages2.slice(0, cap).map(
+      ({ url, status, scanners }) => `- ${DOTS[status]} ${link2(url, url)} (${scanners.join(", ")})`
     );
-    if (pages.length > cap) items.push(`- and ${pages.length - cap} more`);
+    if (pages2.length > cap) items.push(`- and ${pages2.length - cap} more`);
     return block(`${heading} ${inline(row.title)}`, items);
   });
 }
 function unansweredList({ scanners }, id) {
   const unanswered = scanners.find(({ scanner }) => scanner === id)?.unanswered ?? [];
   return block("#### URLs that did not answer", unanswered.map(
-    ({ url, reason }) => `- ${link(url, url)}: ${inline(shorten(reason))}`
+    ({ url, reason }) => `- ${link2(url, url)}: ${inline(shorten3(reason))}`
   ));
 }
-function details(report, detail) {
+function details(report, detail4) {
   return SCANNER_IDS.flatMap((id) => {
-    const own3 = (detail[id] ?? "").trim().replace(/^###/gm, "####");
-    const body = [...unansweredList(report, id), own3].join("\n").trim();
-    return block(`### ${id} detail`, body === "" ? [] : [body]);
+    const body = [...unansweredList(report, id), detailMarkdown(detail4[id] ?? [])].join("\n").trim();
+    return collapsed2(`${id} detail`, null, body === "" ? [] : [body]);
   });
 }
-function legend(rows) {
-  return rows.some((row) => row.accepted !== void 0) ? `${LEGEND} ${ACCEPTED_LEGEND}` : LEGEND;
+function legend(rows, counts) {
+  const accepted2 = rows.some((row) => row.accepted !== void 0);
+  return `${LEGEND(counts)}${accepted2 ? ` ${ACCEPTED_LEGEND}` : ""}`;
 }
-function topLines(report, rules) {
-  const { pass, warn, fail, skip, accepted = 0 } = report.tally;
-  const acceptedCount = accepted > 0 ? ` \xB7 ${accepted} \u2611\uFE0F accepted` : "";
-  return [
-    `## Rollcall for Agent Readiness: ${inline(report.target.primary)}`,
+function headingWords({ tally: { fail, applicable, accepted: accepted2 = 0 } }, open) {
+  if (fail > 0) {
+    return {
+      what: `${count(fail, "rule")} ${fail === 1 ? "fails" : "fail"}`,
+      jobs: `, in ${count(open.length, "job")}`
+    };
+  }
+  return { what: `No rule ${applicable + accepted2 > 0 ? "fails" : "was judged"}`, jobs: "" };
+}
+function jobsTable(open) {
+  return open.length === 0 ? [] : [
+    "| # | Job | Severity | Rules |",
+    "| --- | --- | --- | --- |",
+    ...open.map(({ title, severity: severity2, rows }, index2) => `| ${index2 + 1} | ${cell(title)} | ${SEVERITY_WORDS[severity2]} | ${rows.length} |`)
+  ];
+}
+function renderBrief(report, { catalog: catalog2, fullReport }) {
+  const { pass, warn, fail, skip, accepted: accepted2 = 0 } = report.tally;
+  const open = jobsOf(report, catalog2.jobs);
+  const { what, jobs } = headingWords(report, open);
+  const lines = [
+    `## ${what} on ${inline(report.target.primary)}${jobs}`,
+    "",
+    `\u{1F534} ${fail} fail \xB7 \u{1F7E1} ${warn} warn \xB7 \u{1F7E2} ${pass} pass \xB7 \u26AA ${skip} skipped${accepted2 > 0 ? ` \xB7 \u2611\uFE0F ${accepted2} accepted` : ""}`,
+    "",
+    fullReport,
     "",
     ...report.scanners.map((scanner) => scannerLine(report, scanner)),
     "",
-    `${pass} \u{1F7E2} pass \xB7 ${warn} \u{1F7E1} warn \xB7 ${fail} \u{1F534} fail \xB7 ${skip} \u26AA skip${acceptedCount}`,
-    "",
-    ...block("### Fix first", problems(report, "fail", rules)),
-    ...block("### Warnings", problems(report, "warn", rules))
-  ];
-}
-function renderScorecard(report, { detail, failingPagesCap, rules }) {
-  const pages = pageLists(report, "####", failingPagesCap);
-  const lines = [
-    ...topLines(report, rules),
-    ...block("### Accepted", acceptedLines(report, { short: false })),
-    ...block("### Scanners disagree", disagreements(report.rows)),
-    ...report.rows.length === 0 ? [] : block("### All rules", [legend(report.rows), "", ...table(report.rows)]),
-    ...block("### Unmapped checks", table(report.unmapped)),
-    ...pages.length === 0 ? [] : ["### Pages to fix", "", ...pages],
-    ...details(report, detail)
+    ...block("### Fix first", jobsTable(open))
   ];
   return `${lines.join("\n").trimEnd()}
 `;
 }
-function renderSummary(report, { scorecard, path, rules }) {
-  if (Buffer.byteLength(scorecard) <= SUMMARY_CAP_BYTES) return scorecard;
-  const note = `
-This scorecard is shortened, because the full one is too long for a job summary. The full scorecard is in the output file ${inline(path)}.
+function renderScorecard(report, options) {
+  const { rows, unmapped: unmapped2 } = report;
+  const { detail: detail4, failingPagesCap, catalog: catalog2 } = options;
+  const pages2 = new Set(
+    [...rows, ...unmapped2].flatMap((row) => badPages(row).map(({ url }) => pageKey(url)))
+  );
+  const lines = [
+    renderBrief(report, options),
+    ...failures(report, jobsOf(report, catalog2.jobs), catalog2.rules),
+    ...warnings(report, catalog2.rules),
+    ...collapsed2(
+      "Accepted",
+      rows.filter((row) => row.accepted !== void 0).length,
+      acceptedLines(report, { short: false })
+    ),
+    ...disagreements(rows),
+    ...collapsed2("All rules", rows.length, rows.length === 0 ? [] : [legend(rows, "(n/m pages)"), "", ...table(rows)]),
+    ...collapsed2("Unmapped checks", unmapped2.length, table(unmapped2)),
+    ...collapsed2("Pages to fix", pages2.size, pageLists(report, "####", failingPagesCap)),
+    ...details(report, detail4)
+  ];
+  return `${lines.join("\n").trimEnd()}
 `;
-  const accepted = block("### Accepted", acceptedLines(report, { short: true }));
-  const tail = accepted.length === 0 ? "" : `
-
-${accepted.join("\n").trimEnd()}`;
-  let room = SUMMARY_CAP_BYTES - Buffer.byteLength(note) - Buffer.byteLength(tail);
-  const kept = [];
-  for (const line of topLines(report, rules)) {
-    room -= Buffer.byteLength(line) + 1;
-    if (room < 0) break;
-    kept.push(line);
-  }
-  return `${kept.join("\n").trimEnd()}${tail}
-${note}`;
+}
+function renderSummary(report, options) {
+  const scorecard = renderScorecard(report, options);
+  if (Buffer.byteLength(scorecard) <= SUMMARY_CAP_BYTES) return scorecard;
+  return [
+    renderBrief(report, options),
+    ...block("### Accepted", acceptedLines(report, { short: true })),
+    `This scorecard is shortened, because the full one is too long for a job summary. The full scorecard is in the output file ${inline(options.path)}.
+`
+  ].join("\n");
 }
 function renderFailingPages(report) {
   const lists = pageLists(report, "###", Infinity);
@@ -54818,8 +55165,363 @@ function renderFailingPages(report) {
 `;
 }
 
+// src/render/html.ts
+var POLICY = "default-src 'none'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
+var ENTITIES2 = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;"
+};
+var DOT_WORDS = {
+  pass: "pass",
+  warn: "warn",
+  fail: "fail",
+  skip: "skipped",
+  error: "error"
+};
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, (found) => ENTITIES2[found]);
+}
+function text5(value) {
+  return escapeHtml(shorten3(value));
+}
+function quoted3(message) {
+  return message.trim() === "" ? "(no message)" : text5(message);
+}
+function anchor(label, url) {
+  const href = webUrl(url);
+  return href === null ? text5(label) : `<a href="${escapeHtml(href)}">${text5(label)}</a>`;
+}
+function symbol(sign, word, title = "") {
+  const tip = title === "" ? "" : ` title="${text5(title)}"`;
+  return `<span class="dot" role="img" aria-label="${word}"${tip}>${sign}</span>`;
+}
+function dot(status) {
+  return symbol(DOTS[status], DOT_WORDS[status]);
+}
+var ACCEPTED = symbol("\u2611\uFE0F", "accepted");
+function list3(items) {
+  return items.length === 0 ? "" : `<ul>
+${items.map((item2) => `<li>${item2}</li>`).join("\n")}
+</ul>`;
+}
+function table2(label, columns, rows) {
+  const head = columns.map((column) => `<th scope="col">${text5(column)}</th>`).join("");
+  const body = rows.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((value) => `<td>${value}</td>`).join("")}</tr>`);
+  return [
+    `<div class="scroll" role="region" aria-label="${text5(label)}" tabindex="0">`,
+    `<table>
+<thead><tr>${head}</tr></thead>
+<tbody>`,
+    ...body,
+    "</tbody>\n</table>\n</div>"
+  ].join("\n");
+}
+function section(id, title, parts) {
+  if (parts.length === 0) return [];
+  return [`<section id="${id}">
+<h2>${title}</h2>
+${parts.join("\n")}
+</section>`];
+}
+function scannerCard(report, scanner) {
+  const { name, site } = SCANNERS[scanner.scanner];
+  const { headline: headline4 } = scanner;
+  const lines = [`<h2>${anchor(name, site)}</h2>`];
+  if (!scanner.available) {
+    lines.push(`<p>Unavailable: ${text5(scanner.reason)}</p>`);
+  } else {
+    if (firstUrlMissing(report, scanner)) {
+      lines.push('<p class="figure">No score</p>', "<p>The first URL did not answer.</p>");
+    } else if (headline4 === null) {
+      lines.push('<p class="figure">No score</p>');
+    } else if (headline4.kind === "level") {
+      lines.push(`<p class="figure">Level ${headline4.level}</p>`, `<p>${text5(headline4.name)}</p>`);
+    } else {
+      const width = Math.min(100, Math.max(0, headline4.score));
+      lines.push(
+        `<p class="figure">${headline4.score} <small>grade ${text5(headline4.grade)}</small></p>`,
+        `<div class="meter"><span style="width:${width}%"></span></div>`
+      );
+    }
+    lines.push(`<p>Judged: ${scopeWords(report, scanner)}</p>`);
+  }
+  return `<article class="card">
+${lines.join("\n")}
+</article>`;
+}
+function summary(report, open) {
+  const { tally, target } = report;
+  const { what, jobs } = headingWords(report, open);
+  const accepted2 = tally.accepted ?? 0;
+  const parts = ["fail", "warn", "pass", "skip"].filter((status) => tally[status] > 0).map((status) => `<span class="${status}" style="flex-grow:${tally[status]}"></span>`);
+  const legends = [
+    `${dot("fail")} <b>${tally.fail}</b> fail`,
+    `${dot("warn")} <b>${tally.warn}</b> warn`,
+    `${dot("pass")} <b>${tally.pass}</b> pass`,
+    `${dot("skip")} <b>${tally.skip}</b> skipped (does not apply, or no verdict)`,
+    ...accepted2 > 0 ? [`${ACCEPTED} <b>${accepted2}</b> accepted`] : []
+  ];
+  return [
+    '<section id="summary">',
+    `<p class="target">Rollcall for Agent Readiness: ${anchor(target.primary, target.primary)}</p>`,
+    `<h1>${what}${jobs}</h1>`,
+    '<div class="card tally">',
+    // the list below says the same
+    ...parts.length === 0 ? [] : [`<div class="bar" aria-hidden="true">${parts.join("")}</div>`],
+    list3(legends),
+    "</div>",
+    `<div class="cards">
+${report.scanners.map((scanner) => scannerCard(report, scanner)).join("\n")}
+</div>`,
+    "</section>"
+  ].join("\n");
+}
+function severity({ severity: found }) {
+  return found === null ? "" : ` <small>(${found})</small>`;
+}
+function links2(row, cells) {
+  const found = linksOf(row, cells).map(({ label, href }) => anchor(label, href));
+  return found.length === 0 ? [] : [`<p class="links">Links: ${found.join(" ")}</p>`];
+}
+function pageCounts({ pages: pages2, testedPages, failingPages }) {
+  if (testedPages <= 1) return "";
+  const warned = pages2.filter((page) => page.status === "warn").length;
+  const counts = [
+    ...failingPages > 0 ? [`${failingPages} of ${testedPages} pages fail`] : [],
+    ...warned > 0 ? [`${warned} of ${testedPages} pages warn`] : []
+  ];
+  return counts.length === 0 ? "" : ` (${counts.join(", ")})`;
+}
+function said(id, message, counts = "") {
+  const lead = `${SCANNERS[id].name}${counts}`;
+  return message.trim() === "" ? `<b>${lead}</b>` : `<b>${lead}:</b> ${text5(message)}`;
+}
+function item(sign, row, lines) {
+  return [
+    `<div class="rule">${sign}<div>`,
+    `<p class="title"><b>${text5(row.title)}</b>${severity(row)}</p>`,
+    ...lines,
+    "</div></div>"
+  ].join("\n");
+}
+function problem(report, row, verdict2, rules) {
+  const cells = cellsOf(row).filter(([, found]) => found.status === verdict2);
+  const goal = rules.find(({ id }) => id === row.ruleId)?.description;
+  return item(dot(verdict2), row, [
+    ...goal === void 0 ? [] : [`<p class="goal">${text5(goal)}</p>`],
+    ...cells.map(([id, found]) => `<p>${said(id, found.message, pageCounts(found))}</p>`),
+    ...brokenPins2(report, row).map(({ why, pinned, current }) => `<p>${text5(why)}</p>
+${list3([
+      ...pinned.map((message) => `Pinned: ${quoted3(message)}`),
+      ...current.map((message) => `Now: ${quoted3(message)}`)
+    ])}`),
+    ...links2(row, cells)
+  ]);
+}
+function fixFirst(report, open, rules) {
+  const jobs = open.map(({ title, severity: worst, rows }, index2) => [
+    `<details class="job"${index2 === 0 ? " open" : ""}>`,
+    `<summary><span class="number">${index2 + 1}</span> <span class="name">${text5(title)}</span>`,
+    `<span class="tag ${worst}">${SEVERITY_WORDS[worst]}</span> <span class="tag">${count(rows.length, "rule")}</span></summary>`,
+    ...rows.map((row) => problem(report, row, "fail", rules)),
+    "</details>"
+  ].join("\n"));
+  return section("fix-first", "Fix first", jobs.length === 0 ? [] : [
+    '<p class="intro">Each job is one piece of work that fixes the rules inside it. Open a job to see them.</p>',
+    `<div class="jobs">
+${jobs.join("\n")}
+</div>`
+  ]);
+}
+function pageLabel(report, url) {
+  const page = URL.parse(url);
+  const home = URL.parse(report.target.primary);
+  if (webUrl(url) === null || page.origin !== home?.origin) return url;
+  const path = `${page.pathname}${page.search}${page.hash}`;
+  return path === "/" ? url : path;
+}
+function pages(report) {
+  const found = /* @__PURE__ */ new Map();
+  for (const row of [...report.rows, ...report.unmapped]) {
+    for (const { url, status } of badPages(row)) {
+      const page = found.get(pageKey(url)) ?? { url, fail: [], warn: [] };
+      found.set(pageKey(url), page);
+      page[status === "fail" ? "fail" : "warn"].push(row);
+    }
+  }
+  const names = (rows2) => list3(rows2.map(
+    (row) => `${text5(row.title)}${row.accepted === void 0 ? "" : ` ${ACCEPTED}`}`
+  ));
+  const rows = [...found.values()].sort((a, b) => b.fail.length - a.fail.length || b.warn.length - a.warn.length).map(({ url, fail, warn }) => [anchor(pageLabel(report, url), url), names(fail), names(warn)]);
+  return section("pages", `${count(rows.length, "page")} to fix`, rows.length === 0 ? [] : [
+    '<p class="intro">Every page that a scanner failed or warned about, once each.</p>',
+    table2("Pages to fix", ["Page", "Fails", "Warns"], rows)
+  ]);
+}
+function warnings2(report, rules) {
+  const rows = bySeverity(
+    report.rows.filter((row) => row.verdict === "warn" && row.accepted === void 0)
+  );
+  return section("warnings", count(rows.length, "warning"), rows.length === 0 ? [] : [
+    `<div class="columns">
+${rows.map((row) => problem(report, row, "warn", rules)).join("\n")}
+</div>`
+  ]);
+}
+function acceptedItem(row) {
+  const cells = cellsOf(row).filter(([, found]) => isProblem(found.status));
+  return item(ACCEPTED, row, [
+    `<p>Reason: ${quoted3(row.accepted.reason)}</p>`,
+    ...cells.map(([id, found]) => {
+      const messages = row.accepted.messages?.[id] ?? [found.message];
+      const counts = pageCounts(found);
+      return messages.length === 1 ? `<p>${dot(found.status)} ${said(id, messages[0], counts)}</p>` : `<p>${dot(found.status)} <b>${SCANNERS[id].name}${counts}:</b></p>
+${list3(messages.map(quoted3))}`;
+    }),
+    ...links2(row, cells)
+  ]);
+}
+function accepted(report) {
+  const rows = bySeverity(report.rows.filter((row) => row.accepted !== void 0));
+  const unused = unusedEntries(report).map(({ title, note }) => `${text5(title)} ${note}`);
+  return section("accepted", `${count(rows.length, "accepted rule")}`, [
+    ...rows.length === 0 ? [] : [
+      '<p class="intro">These fail or warn on purpose, so they are not counted.</p>',
+      ...rows.map(acceptedItem)
+    ],
+    ...unused.length === 0 ? [] : [`<h3>Not needed this run</h3>
+${list3(unused)}`]
+  ]);
+}
+function disagreements2(rows) {
+  return section("disagreements", "Scanners disagree", rows.filter((row) => row.flag === "disagreement").map((row) => [
+    `<h3>${text5(row.title)}</h3>`,
+    list3(cellsOf(row).map(([id, found]) => `${dot(found.status)} ${said(id, found.message)}`))
+  ].join("\n")));
+}
+function answer(row, found) {
+  if (found === void 0) return "";
+  const { failingPages, testedPages } = found;
+  return [
+    dot(found.status),
+    ...failingPages > 0 && testedPages > 1 ? [`${failingPages} of ${testedPages} pages`] : [],
+    ...marked(row, found) ? ['<span class="mark">\u2020</span>'] : []
+  ].join(" ");
+}
+function rulesTable(label, rows) {
+  return table2(label, ["Rule", ...SCANNER_IDS.map((id) => SCANNERS[id].name)], rows.map((row) => [
+    `${text5(row.title)}${row.accepted === void 0 ? "" : ` ${ACCEPTED}`}`,
+    ...SCANNER_IDS.map((id) => answer(row, row.cells[id]))
+  ]));
+}
+function urgency(row) {
+  return row.accepted === void 0 ? RANK[row.verdict] : (RANK.pass + RANK.warn) / 2;
+}
+function category(name, rows) {
+  const total = (verdict2) => rows.filter((row) => row.accepted === void 0 && row.verdict === verdict2).length;
+  const taken = rows.filter((row) => row.accepted !== void 0).length;
+  const failed = total("fail");
+  const dots = rows.map((row) => row.accepted === void 0 ? symbol(DOTS[row.verdict], DOT_WORDS[row.verdict], row.title) : symbol("\u2611\uFE0F", "accepted", row.title));
+  const counts = `${failed} fail, ${total("warn")} warn, ${total("pass")} pass, ${total("skip")} skipped`;
+  return [
+    `<details class="category"${failed > 0 ? " open" : ""}>`,
+    `<summary><span class="name">${text5(name)}</span>`,
+    `<span class="dots">${dots.join(" ")}</span>`,
+    `<span class="counts">${counts}${taken > 0 ? `, ${taken} accepted` : ""}</span></summary>`,
+    rulesTable(`Rules: ${name}`, rows.toSorted((a, b) => urgency(b) - urgency(a))),
+    "</details>"
+  ].join("\n");
+}
+function allRules(rows) {
+  const names = [...new Set(rows.map((row) => row.category))];
+  return section("rules", `All ${count(rows.length, "rule")}`, rows.length === 0 ? [] : [
+    `<p class="intro">One dot per rule, with its worst verdict. Open a category to see its rules. ${escapeHtml(legend(rows, '"n of m pages"'))}</p>`,
+    ...names.map((name) => category(name, rows.filter((row) => row.category === name)))
+  ]);
+}
+function unmapped(rows) {
+  return section("unmapped", "Unmapped checks", rows.length === 0 ? [] : [
+    '<p class="intro">Checks that no rule of the catalog covers yet. They are not counted.</p>',
+    rulesTable("Unmapped checks", rows)
+  ]);
+}
+function detailCell(value) {
+  if (typeof value === "string") return text5(value);
+  return value.filter(({ url }) => webUrl(url) !== null).map(({ label, url }) => anchor(label, url)).join(" ");
+}
+function detailBlock(block2) {
+  if (block2.kind === "note") return `<p>${text5(block2.text)}</p>`;
+  const heading = `<h4>${text5(block2.heading)}</h4>`;
+  if (block2.kind === "table") {
+    return `${heading}
+${table2(block2.heading, block2.columns, block2.rows.map((row) => row.map(detailCell)))}`;
+  }
+  return `${heading}
+${list3(block2.items.map(({ severity: level, message, resolution }) => `<b>${text5(level)}:</b> ${text5(message)}${resolution === "" ? "" : `<p>What to do: ${text5(resolution)}</p>`}`))}`;
+}
+function scannerDetail({ scanners }, detail4) {
+  return section("detail", "Scanner detail", SCANNER_IDS.flatMap((id) => {
+    const unanswered = scanners.find(({ scanner }) => scanner === id)?.unanswered ?? [];
+    const parts = [
+      ...unanswered.length === 0 ? [] : [`<h4>URLs that did not answer</h4>
+${list3(
+        unanswered.map(({ url, reason }) => `${anchor(url, url)}: ${text5(reason)}`)
+      )}`],
+      ...(detail4[id] ?? []).map(detailBlock)
+    ];
+    return parts.length === 0 ? [] : [`<h3>${SCANNERS[id].name}</h3>`, ...parts];
+  }));
+}
+function fontFace(font) {
+  return font === "" ? "" : `@font-face{font-family:Sora;font-weight:100 800;font-display:swap;src:url(data:font/woff2;base64,${font}) format("woff2")}
+`;
+}
+function renderHtml(report, { detail: detail4, catalog: catalog2, font }) {
+  const { rows, tool, generatedAt } = report;
+  const open = jobsOf(report, catalog2.jobs);
+  const time = `${generatedAt.slice(0, 16).replace("T", " ")} UTC`;
+  return `${[
+    "<!doctype html>",
+    '<html lang="en">',
+    "<head>",
+    '<meta charset="utf-8">',
+    `<meta http-equiv="Content-Security-Policy" content="${POLICY}">`,
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>Rollcall for Agent Readiness: ${text5(report.target.primary)}</title>`,
+    `<style>
+${fontFace(font)}${STYLE}</style>`,
+    "</head>",
+    "<body>",
+    "<main>",
+    summary(report, open),
+    ...fixFirst(report, open, catalog2.rules),
+    ...pages(report),
+    ...warnings2(report, catalog2.rules),
+    ...accepted(report),
+    ...disagreements2(rows),
+    ...allRules(rows),
+    ...unmapped(report.unmapped),
+    ...scannerDetail(report, detail4),
+    `<footer>${text5(tool.name)} ${text5(tool.version)} \xB7 ${text5(time)}</footer>`,
+    "</main>",
+    "</body>",
+    "</html>"
+  ].join("\n")}
+`;
+}
+
+// src/render/json.ts
+function renderJson(report) {
+  return `${JSON.stringify(report, null, 2)}
+`;
+}
+
 // src/run.ts
 var { version } = JSON.parse(readFileSync2(new URL("../package.json", import.meta.url), "utf8"));
+var FONT = new URL("../assets/sora-latin-wght-normal.woff2", import.meta.url);
 var TOOL = { name: "agentic-rollcall", version };
 var FAILING_PAGES_CAP = 10;
 var LOGGED_RULES_CAP = 20;
@@ -54841,6 +55543,8 @@ function liveEnv(log) {
     catalog: loadCatalog(),
     tool: TOOL,
     now: /* @__PURE__ */ new Date(),
+    font: readFileSync2(FONT, "base64"),
+    runUrl: null,
     writeFile: async (path, data) => {
       await mkdir(dirname2(path), { recursive: true });
       await writeFile(path, data);
@@ -54872,12 +55576,17 @@ async function scan(adapter, input2, env) {
     cancel();
   }
 }
+function reportPlace(runUrl) {
+  const artifacts = "this run's artifacts";
+  const place = runUrl === null ? artifacts : link2(artifacts, `${runUrl}#artifacts`);
+  return `Full report: \`report.html\`, in ${place} if your workflow keeps it.`;
+}
 function detailOf(adapter, raw, primary, log) {
   try {
-    return adapter.renderDetail(raw, primary);
+    return adapter.detail(raw, primary);
   } catch (error) {
     log(`${adapter.id}: detail not rendered: ${reasonOf(error)}`);
-    return "";
+    return [];
   }
 }
 function logAccepted({ rows, tally, acceptList }, log) {
@@ -54916,33 +55625,46 @@ async function run4(options, env) {
   });
   const report = options.acceptList === null ? consolidated : applyAcceptList(consolidated, options.acceptList, problemMessages(env.catalog, runs));
   if (options.acceptList !== null) logAccepted(report, env.deps.log);
-  const detail = Object.fromEntries(runs.flatMap((found) => found.available ? [[
+  const detail4 = Object.fromEntries(runs.flatMap((found) => found.available ? [[
     found.scanner,
     detailOf(env.adapters[found.scanner], found.raw, report.target.primary, env.deps.log)
   ]] : []));
-  const scorecard = renderScorecard(report, {
-    detail,
+  const rendering = {
+    detail: detail4,
     failingPagesCap: FAILING_PAGES_CAP,
-    rules: env.catalog.rules
-  });
+    catalog: env.catalog,
+    fullReport: "Full report: [report.html](report.html)"
+  };
+  const scorecard = renderScorecard(report, rendering);
   const files = {
     json: join2(options.outputDir, "report.json"),
     scorecard: join2(options.outputDir, "scorecard.md"),
+    html: join2(options.outputDir, "report.html"),
     badge: join2(options.outputDir, "badge.svg"),
     failingPages: join2(options.outputDir, "failing-pages.md")
   };
   await env.writeFile(files.json, renderJson(report));
   await env.writeFile(files.scorecard, scorecard);
+  await env.writeFile(files.html, renderHtml(report, { detail: detail4, catalog: env.catalog, font: env.font }));
   await env.writeFile(files.badge, renderBadge(report));
   await env.writeFile(files.failingPages, renderFailingPages(report));
-  const summary = renderSummary(report, {
-    scorecard,
-    path: files.scorecard,
-    rules: env.catalog.rules
+  const brief = renderBrief(report, rendering);
+  const summary2 = renderSummary(report, {
+    ...rendering,
+    fullReport: reportPlace(env.runUrl),
+    path: files.scorecard
   });
   const { fail } = report.tally;
   const failure = options.failOn === "fail" && fail > 0 ? `${fail} ${fail === 1 ? "rule fails" : "rules fail"}, and fail-on is fail. See "Fix first" in the scorecard: ${files.scorecard}` : null;
-  return { report, scorecard, summary, files, exitCode: failure === null ? 0 : 1, failure };
+  return {
+    report,
+    scorecard,
+    brief,
+    summary: summary2,
+    files,
+    exitCode: failure === null ? 0 : 1,
+    failure
+  };
 }
 
 // src/main.ts
@@ -54957,6 +55679,10 @@ function headline3({ report }, id) {
   if (!found) return "";
   return String(found.kind === "level" ? found.level : found.score);
 }
+function runUrlOf({ GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID }) {
+  if (!GITHUB_SERVER_URL || !GITHUB_REPOSITORY || !GITHUB_RUN_ID) return null;
+  return `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}`;
+}
 function outputs(result, delimiter) {
   const lines = [];
   const output = (name, value) => {
@@ -54970,6 +55696,7 @@ ${mark}
   const { files, report: { tally } } = result;
   output("report-json", files.json);
   output("scorecard", files.scorecard);
+  output("report-html", files.html);
   output("badge", files.badge);
   output("failing-pages", files.failingPages);
   output("pass", String(tally.pass));
@@ -55002,7 +55729,7 @@ async function main({ env, runEnv, stdout, stderr, delimiter }) {
       afdocsConfig: input(env, "afdocs-config"),
       acceptFile: input(env, "accept-file")
     }, log);
-    const result = await run4(options, runEnv(log));
+    const result = await run4(options, { ...runEnv(log), runUrl: runUrlOf(env) });
     if (env.GITHUB_STEP_SUMMARY) await appendFile(env.GITHUB_STEP_SUMMARY, result.summary);
     if (env.GITHUB_OUTPUT) await appendFile(env.GITHUB_OUTPUT, outputs(result, delimiter));
     if (result.failure !== null) stderr.write(errorCommand(result.failure));

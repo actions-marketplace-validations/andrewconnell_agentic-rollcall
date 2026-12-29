@@ -10,8 +10,9 @@ import type { Options } from '../src/inputs.ts';
 import { finish, liveEnv, run, TOOL } from '../src/run.ts';
 import { renderBadge } from '../src/render/badge.ts';
 import { renderJson } from '../src/render/json.ts';
-import { renderFailingPages, renderScorecard } from '../src/render/scorecard.ts';
-import type { ScannerId, ScannerRun } from '../src/types.ts';
+import { renderHtml } from '../src/render/html.ts';
+import { renderBrief, renderFailingPages, renderScorecard } from '../src/render/scorecard.ts';
+import type { Detail, ScannerId, ScannerRun } from '../src/types.ts';
 import { available, availableRun, checkResult, stub, stubEnv, stubs, tracked } from './stubs.ts';
 
 const OPTIONS: Options = {
@@ -95,30 +96,33 @@ describe('run', () => {
     },
   );
 
-  it('writes the four files with what the renderers give', async () => {
+  it('writes the five files with what the renderers give', async () => {
     const written = new Map<string, string>();
     const env = stubEnv({ writeFile: async (path, data) => { written.set(path, data); } });
 
-    const { report, scorecard, files } = await run(OPTIONS, env);
+    const { report, scorecard, brief, files } = await run(OPTIONS, env);
 
     expect(files).toEqual({
       json: join('out', 'report.json'),
       scorecard: join('out', 'scorecard.md'),
+      html: join('out', 'report.html'),
       badge: join('out', 'badge.svg'),
       failingPages: join('out', 'failing-pages.md'),
     });
-    expect(scorecard).toBe(renderScorecard(report, {
-      detail: {
-        isitagentready: 'detail of {"from":"isitagentready"}',
-        isagentready: 'detail of {"from":"isagentready"}',
-        afdocs: 'detail of {"from":"afdocs"}',
-      },
-      failingPagesCap: 10,
-      rules: loadCatalog().rules,
-    }));
+    const given = {
+      catalog: loadCatalog(), fullReport: 'Full report: [report.html](report.html)',
+    };
+    expect(brief).toBe(renderBrief(report, given));
+    const detail: Detail = {
+      isitagentready: [{ kind: 'note', text: 'detail of {"from":"isitagentready"}' }],
+      isagentready: [{ kind: 'note', text: 'detail of {"from":"isagentready"}' }],
+      afdocs: [{ kind: 'note', text: 'detail of {"from":"afdocs"}' }],
+    };
+    expect(scorecard).toBe(renderScorecard(report, { ...given, detail, failingPagesCap: 10 }));
     expect(Object.fromEntries(written)).toEqual({
       [files.json]: renderJson(report),
       [files.scorecard]: scorecard,
+      [files.html]: renderHtml(report, { detail, catalog: loadCatalog(), font: '' }),
       [files.badge]: renderBadge(report),
       [files.failingPages]: renderFailingPages(report),
     });
@@ -137,7 +141,7 @@ describe('run', () => {
   it('tells a scanner section which URL is the primary one', async () => {
     const seen: unknown[] = [];
     const adapters = stubs({
-      afdocs: { ...stub('afdocs'), renderDetail: (...args) => { seen.push(args); return ''; } },
+      afdocs: { ...stub('afdocs'), detail: (...args) => { seen.push(args); return []; } },
     });
     await run(OPTIONS, stubEnv({ adapters }));
     expect(seen).toEqual([[{ from: 'afdocs' }, 'https://a.test/']]);
@@ -374,7 +378,7 @@ describe('run: deadlines', () => {
         .toEqual(OPTIONS.scanners.map((id) => [id, id === hung ? reason : null]));
       expect(lines).toContain(`${hung}: scan failed: ${reason}`);
       expect(exitCode).toBe(0);
-      expect(written).toHaveLength(4);
+      expect(written).toHaveLength(5);
       expect(started.map((t) => t.cancelled)).toEqual([true, true, true]);
     },
   );
@@ -389,11 +393,11 @@ describe('run: deadlines', () => {
 
 describe('run: detail', () => {
   it.each<unknown>([new Error('odd data'), 'odd data'])(
-    'writes the files without the section of an adapter whose renderDetail throws %s',
+    'writes the files without the section of an adapter whose detail throws %s',
     async (thrown) => {
       const lines: string[] = [];
       const adapters = stubs({
-        isagentready: { ...stub('isagentready'), renderDetail: () => { throw thrown; } },
+        isagentready: { ...stub('isagentready'), detail: () => { throw thrown; } },
       });
       const written: string[] = [];
 
@@ -402,9 +406,9 @@ describe('run: detail', () => {
         (line) => lines.push(line),
       ));
 
-      expect(written).toHaveLength(4);
-      expect(scorecard).not.toContain('### isagentready detail');
-      expect(scorecard).toContain('### afdocs detail');
+      expect(written).toHaveLength(5);
+      expect(scorecard).not.toContain('<b>isagentready detail</b>');
+      expect(scorecard).toContain('<b>afdocs detail</b>');
       expect(lines).toContain('isagentready: detail not rendered: odd data');
     },
   );
@@ -436,6 +440,8 @@ describe('liveEnv', () => {
     expect(Object.entries(env.adapters).map(([key, a]) => [key, a.id]))
       .toEqual([['isitagentready', 'isitagentready'], ['isagentready', 'isagentready'], ['afdocs', 'afdocs']]);
     expect(env.tool).toBe(TOOL);
+    expect(Buffer.from(env.font, 'base64').subarray(0, 4).toString()).toBe('wOF2');
+    expect(env.runUrl).toBeNull();
     expect(env.deps.fetch).toBe(globalThis.fetch);
     await env.deps.sleep(0);
     env.deps.log('line');

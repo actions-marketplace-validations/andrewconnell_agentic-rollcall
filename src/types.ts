@@ -46,17 +46,36 @@ export interface Adapter {
   id: ScannerId;
   sendsUrlsTo: string | null;     // host named in the run log; null when local
   run(input: ScanInput, deps: Deps): Promise<ScannerRun>;
-  // markdown, '' when nothing to add; `primary` is the first URL
-  renderDetail(raw: unknown, primary: string): string;
+  // what the scanner says beyond its checks, [] when nothing to add;
+  // `primary` is the first URL
+  detail(raw: unknown, primary: string): DetailBlock[];
 }
 
+// A scanner's detail as data, for each renderer to write in its own form.
+// Every string is the scanner's own text, not shortened and not escaped,
+// and a `url` may be anything.
+export interface DetailLink { label: string; url: string }
+export type DetailCell = string | DetailLink[];
+export type DetailBlock =
+  | { kind: 'note'; text: string }
+  | { kind: 'table'; heading: string; columns: string[]; rows: DetailCell[][] }
+  | { kind: 'findings'; heading: string;
+      items: Array<{ severity: string; message: string; resolution: string }> };
+export type Detail = Partial<Record<ScannerId, DetailBlock[]>>;
+
+// work that the same person would do in the same place; it turns several
+// rules green
+export interface CatalogJob { id: string; title: string }
 export interface CatalogRule {
   id: string; title: string; description: string;
-  category: string; severity: 'high' | 'medium' | 'low';
+  category: string; job: string;       // the id of a CatalogJob
+  severity: 'high' | 'medium' | 'low';
   scope: Scope; references: string[];
   checks: Partial<Record<ScannerId, string[]>>;
 }
-export interface Catalog { version: number; categories: string[]; rules: CatalogRule[] }
+export interface Catalog {
+  version: number; categories: string[]; jobs: CatalogJob[]; rules: CatalogRule[];
+}
 
 export interface Cell {
   status: Status; message: string; link: string | null;
@@ -66,6 +85,7 @@ export interface Cell {
 export type Flag = 'disagreement' | 'scope-difference' | null;
 export interface Row {
   ruleId: string; title: string; category: string;
+  job?: string;            // the job's id; an unmapped row has none
   severity: CatalogRule['severity'] | null; scope: Scope | null;
   verdict: Verdict; flag: Flag; references: string[];
   cells: Partial<Record<ScannerId, Cell>>;

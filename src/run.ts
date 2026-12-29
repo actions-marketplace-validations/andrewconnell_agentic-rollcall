@@ -12,9 +12,15 @@ import { loadCatalog } from './catalog.ts';
 import { consolidate } from './consolidate.ts';
 import type { Options } from './inputs.ts';
 import { renderBadge } from './render/badge.ts';
+import { renderHtml } from './render/html.ts';
 import { renderJson } from './render/json.ts';
-import { renderFailingPages, renderScorecard, renderSummary } from './render/scorecard.ts';
-import type { Adapter, Catalog, Deps, Report, ScanInput, ScannerId, ScannerRun } from './types.ts';
+import { link } from './render/markdown.ts';
+import {
+  renderBrief, renderFailingPages, renderScorecard, renderSummary, type ScorecardOptions,
+} from './render/scorecard.ts';
+import type {
+  Adapter, Catalog, Deps, Detail, DetailBlock, Report, ScanInput, ScannerId, ScannerRun,
+} from './types.ts';
 
 // Read when it runs, not bundled in: a release bumps package.json, and
 // the committed bundles must not change with it. src/ and dist/ both
@@ -22,6 +28,9 @@ import type { Adapter, Catalog, Deps, Report, ScanInput, ScannerId, ScannerRun }
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
   version: string;
 };
+
+// likewise a file, so that the bundles do not hold it twice
+const FONT = new URL('../assets/sora-latin-wght-normal.woff2', import.meta.url);
 
 export const TOOL = { name: 'agentic-rollcall', version };
 
@@ -45,14 +54,17 @@ export interface RunEnv {
   catalog: Catalog;
   tool: Report['tool'];
   now: Date;
+  font: string;               // of the HTML report, base64
+  runUrl: string | null;      // the workflow run's page, null outside a workflow
   writeFile: (path: string, data: string) => Promise<void>;
 }
 
 export interface RunResult {
   report: Report;
   scorecard: string;
-  summary: string;            // the scorecard, short enough for a job summary
-  files: { json: string; scorecard: string; badge: string; failingPages: string };
+  brief: string;              // the top of the scorecard, for a terminal
+  summary: string;            // the scorecard for a job summary, short enough for one
+  files: { json: string; scorecard: string; html: string; badge: string; failingPages: string };
   exitCode: 0 | 1;
   failure: string | null;     // why the exit code is 1
 }
@@ -72,6 +84,8 @@ export function liveEnv(log: (line: string) => void): RunEnv {
     catalog: loadCatalog(),
     tool: TOOL,
     now: new Date(),
+    font: readFileSync(FONT, 'base64'),
+    runUrl: null,
     writeFile: async (path, data) => {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, data);
@@ -113,13 +127,24 @@ async function scan(adapter: Adapter, input: ScanInput, env: RunEnv): Promise<Sc
   }
 }
 
+// Where the full report is, for a reader of the job summary: not beside it,
+// as for a reader of the file. The caller's workflow may keep it or not,
+// and the action cannot know.
+function reportPlace(runUrl: string | null): string {
+  const artifacts = "this run's artifacts";
+  const place = runUrl === null ? artifacts : link(artifacts, `${runUrl}#artifacts`);
+  return `Full report: \`report.html\`, in ${place} if your workflow keeps it.`;
+}
+
 // a scanner's extra section is not worth losing the report over
-function detailOf(adapter: Adapter, raw: unknown, primary: string, log: Deps['log']): string {
+function detailOf(
+  adapter: Adapter, raw: unknown, primary: string, log: Deps['log'],
+): DetailBlock[] {
   try {
-    return adapter.renderDetail(raw, primary);
+    return adapter.detail(raw, primary);
   } catch (error) {
     log(`${adapter.id}: detail not rendered: ${reasonOf(error)}`);
-    return '';
+    return [];
   }
 }
 
@@ -167,33 +192,42 @@ export async function run(options: Options, env: RunEnv): Promise<RunResult> {
     ? consolidated
     : applyAcceptList(consolidated, options.acceptList, problemMessages(env.catalog, runs));
   if (options.acceptList !== null) logAccepted(report, env.deps.log);
-  const detail = Object.fromEntries(runs.flatMap((found) => (found.available
+  const detail: Detail = Object.fromEntries(runs.flatMap((found) => (found.available
     ? [[
       found.scanner,
       detailOf(env.adapters[found.scanner], found.raw, report.target.primary, env.deps.log),
     ]]
     : [])));
-  const scorecard = renderScorecard(report, {
-    detail, failingPagesCap: FAILING_PAGES_CAP, rules: env.catalog.rules,
-  });
+  const rendering: ScorecardOptions = {
+    detail,
+    failingPagesCap: FAILING_PAGES_CAP,
+    catalog: env.catalog,
+    fullReport: 'Full report: [report.html](report.html)',
+  };
+  const scorecard = renderScorecard(report, rendering);
 
   const files = {
     json: join(options.outputDir, 'report.json'),
     scorecard: join(options.outputDir, 'scorecard.md'),
+    html: join(options.outputDir, 'report.html'),
     badge: join(options.outputDir, 'badge.svg'),
     failingPages: join(options.outputDir, 'failing-pages.md'),
   };
   await env.writeFile(files.json, renderJson(report));
   await env.writeFile(files.scorecard, scorecard);
+  await env.writeFile(files.html, renderHtml(report, { detail, catalog: env.catalog, font: env.font }));
   await env.writeFile(files.badge, renderBadge(report));
   await env.writeFile(files.failingPages, renderFailingPages(report));
 
+  const brief = renderBrief(report, rendering);
   const summary = renderSummary(report, {
-    scorecard, path: files.scorecard, rules: env.catalog.rules,
+    ...rendering, fullReport: reportPlace(env.runUrl), path: files.scorecard,
   });
   const { fail } = report.tally;
   const failure = options.failOn === 'fail' && fail > 0
     ? `${fail} ${fail === 1 ? 'rule fails' : 'rules fail'}, and fail-on is fail. See "Fix first" in the scorecard: ${files.scorecard}`
     : null;
-  return { report, scorecard, summary, files, exitCode: failure === null ? 0 : 1, failure };
+  return {
+    report, scorecard, brief, summary, files, exitCode: failure === null ? 0 : 1, failure,
+  };
 }

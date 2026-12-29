@@ -5,13 +5,15 @@ import type {
   Adapter, CheckResult, Deps, PageStatus, ScannerId, ScannerRun, Status,
 } from '../src/types.ts';
 
-// Builders for hand-made catalogs and runs.
+// Builders for hand-made catalogs and runs. Every rule is in this one job.
+export const JOBS = [{ id: 'job', title: 'Do the job' }];
+
 export function catalogRule(
   id: string, category: string, scope: string, checks: Record<string, string[]>,
 ) {
   return {
     id, title: `${id} title`, description: `${id} description`, category, scope,
-    severity: 'medium', references: [`https://example.com/${id}`], checks,
+    job: 'job', severity: 'medium', references: [`https://example.com/${id}`], checks,
   };
 }
 
@@ -48,7 +50,9 @@ export function stub(
   run: Adapter['run'] = async () => available(id),
   sendsUrlsTo: string | null = id === 'afdocs' ? null : `${id}.com`,
 ): Adapter {
-  return { id, sendsUrlsTo, run, renderDetail: (raw) => `detail of ${JSON.stringify(raw)}` };
+  return {
+    id, sendsUrlsTo, run, detail: (raw) => [{ kind: 'note', text: `detail of ${JSON.stringify(raw)}` }],
+  };
 }
 
 export function stubs(over: Partial<Record<ScannerId, Adapter>> = {}): Record<ScannerId, Adapter> {
@@ -87,6 +91,8 @@ export function stubEnv(
     catalog: loadCatalog(),
     tool: { name: 'agentic-rollcall', version: '0.0.0' },
     now: new Date('2026-12-29T00:00:00Z'),
+    font: '',
+    runUrl: null,
     writeFile: async () => {},
     ...over,
   };

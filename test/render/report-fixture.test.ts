@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyAcceptList, problemMessages } from '../../src/accept.ts';
 import { loadCatalog } from '../../src/catalog.ts';
+import { renderHtml } from '../../src/render/html.ts';
 import { renderScorecard } from '../../src/render/scorecard.ts';
 import { buildReport, recorded, recordedRuns } from './report-fixture.ts';
 import type { Report } from '../../src/types.ts';
@@ -11,6 +12,10 @@ vi.mock('afdocs', async (original) => ({
   ...(await original<typeof import('afdocs')>()),
   computeScore: () => recorded<{ score: unknown }>('afdocs/report.json').score,
 }));
+
+// the scorecard's own tags are the only ones it may hold
+const STRAY_TAG = /<(?!br>|\/?(?:details|summary|b)>)[a-z/!]/i;
+const FULL_REPORT = 'Full report: [report.html](report.html)';
 
 describe('the recorded report', () => {
   // `raw` is stored as {} in report.json: the scanners' whole answers are
@@ -28,11 +33,19 @@ describe('the recorded report', () => {
     const scorecard = renderScorecard(recorded<Report>('report.json'), {
       detail,
       failingPagesCap: 5,
-      rules: loadCatalog().rules,
+      catalog: loadCatalog(),
+      fullReport: FULL_REPORT,
     });
 
-    expect(scorecard).not.toMatch(/<(?!br>)[a-z/!]/i);
+    expect(scorecard).not.toMatch(STRAY_TAG);
     await expect(scorecard).toMatchFileSnapshot('./__snapshots__/scorecard.md');
+  });
+
+  it('renders the HTML report', async () => {
+    const { detail } = await buildReport();
+    const html = renderHtml(recorded<Report>('report.json'), { detail, catalog: loadCatalog(), font: '' });
+
+    await expect(html).toMatchFileSnapshot('./__snapshots__/report.html');
   });
 
   it('renders the scorecard with an accepted rule', async () => {
@@ -44,9 +57,11 @@ describe('the recorded report', () => {
       { rule: ruleOf('ia.ai-crawler-directives'), reason: 'Amazonbot is shut out on purpose.', pin: null },
       { rule: ruleOf('ia.content-freshness'), reason: 'Dates are left out.', pin: { isagentready: ['An older message.'] } },
     ], problemMessages(catalog, runs));
-    const scorecard = renderScorecard(report, { detail, failingPagesCap: 5, rules });
+    const scorecard = renderScorecard(report, {
+      detail, failingPagesCap: 5, catalog, fullReport: FULL_REPORT,
+    });
 
-    expect(scorecard).not.toMatch(/<(?!br>)[a-z/!]/i);
+    expect(scorecard).not.toMatch(STRAY_TAG);
     await expect(scorecard).toMatchFileSnapshot('./__snapshots__/scorecard-accepted.md');
   });
 });
