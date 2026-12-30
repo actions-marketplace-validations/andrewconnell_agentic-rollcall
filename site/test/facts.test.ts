@@ -82,7 +82,7 @@ describe("the site agrees with the repository", () => {
 
   it("names everything the analytics collect in the privacy note", () => {
     const note = content.analytics?.privacyNote ?? "";
-    for (const item of ["the page", "referrer", "country", "browser", "device type", "copy buttons", "theme button", "links to GitHub", "llms.txt"]) expect(note).toContain(item);
+    for (const item of ["Ahrefs Web Analytics", "the page", "referrer", "country", "city", "browser", "language", "operating system", "device type", "screen size", "copy buttons", "theme button", "links to GitHub", "llms.txt"]) expect(note).toContain(item);
   });
 
   it("names the Marketplace listing of the action's name, as the README does", () => {
@@ -121,11 +121,14 @@ describe("the site agrees with the repository", () => {
     for (const anchor of anchors) expect(headings, anchor).toContain(anchor);
   });
 
-  it("links the same things in the footer as the other project sites", () => {
+  it("links the repo, the runbook and the text pages in the footer", () => {
     expect(content.footer.links).toEqual([
       `${action.name} on [GitHub](${repoUrl})`,
       `[Setup guide](${repoUrl}#quick-start)`,
       "[Agent runbook: llms.txt](llms.txt)",
+      "[About](about/)",
+      "[Contact](contact/)",
+      "[Privacy](privacy/)",
       `[Security policy](${repoUrl}/blob/main/SECURITY.md)`,
       `[License](${repoUrl}/blob/main/LICENSE)`,
     ]);

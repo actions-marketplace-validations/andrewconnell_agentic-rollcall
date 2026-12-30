@@ -132,6 +132,9 @@ footer:
     - "Rollcall for Agent Readiness on [GitHub]({{repo}})"
     - "[Setup guide]({{repo}}#quick-start)"
     - "[Agent runbook: llms.txt](llms.txt)"
+    - "[About](about/)"
+    - "[Contact](contact/)"
+    - "[Privacy](privacy/)"
     - "[Security policy]({{repo}}/blob/main/SECURITY.md)"
     - "[License]({{repo}}/blob/main/LICENSE)"
 
@@ -142,8 +145,9 @@ footer:
 # with them. See docs/site.md, "Analytics".
 analytics:
   privacyNote: >-
-    This page counts visits without cookies: the page, the referrer,
-    country, browser, device type, and clicks on the copy buttons, on
-    the theme button and on links to GitHub and `llms.txt`. The analytics store nothing on
-    your device; only a theme you pick is saved, in local storage.
+    This site uses Ahrefs Web Analytics, which counts visits without
+    cookies and stores nothing on your device. It records the page, the
+    referrer, country and city, browser, language, operating system,
+    device type, screen size, and clicks on the copy buttons, on the
+    theme button and on links to GitHub and `llms.txt`.
     [What runs and why]({{repo}}/blob/main/docs/site.md#analytics).
