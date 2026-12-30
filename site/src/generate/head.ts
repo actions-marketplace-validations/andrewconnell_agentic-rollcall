@@ -94,18 +94,38 @@ export function renderHead(data: SiteData, page?: TextPage): string {
 }
 
 export const AHREFS_SCRIPT = "https://analytics.ahrefs.com/analytics.js";
+export const CLOUDFLARE_BEACON_SCRIPT = "https://static.cloudflareinsights.com/beacon.min.js";
 
 /**
- * The third-party analytics tags, in the static HTML so they run without
- * the app. None unless the loader turned analytics on (SITE_ANALYTICS=on
- * and an AHREFS_ANALYTICS_ID). data-no-link-click stops the script from
- * sending the address of every link clicked: the privacy note names the
- * only clicks that are counted, and trackEvent sends those.
+ * andrewconnell.com's shared consent script. It shows the cookie banner
+ * and preferences, shares one choice across andrewconnell.com's sites,
+ * and runs GA4, Clarity and App Insights to match it. It changes without
+ * a commit here, so the tag can carry no integrity hash.
+ */
+export const CONSENT_SCRIPT = "https://www.andrewconnell.com/shared/v1/consent.js";
+
+/**
+ * The analytics tags, in the static HTML so they run without the app.
+ * None unless the loader turned analytics on. Ahrefs and Cloudflare set
+ * nothing on the device, so they do not wait for a choice.
+ * data-no-link-click stops the Ahrefs script from sending the address of
+ * every link clicked; trackEvent sends the clicks that are counted.
  */
 export function analyticsTags({ content }: SiteData): string[] {
   const a = content.analytics;
   if (!a) return [];
-  return [`<script src="${AHREFS_SCRIPT}" data-key="${escapeHtml(a.ahrefsKey)}" data-no-link-click async></script>`];
+  // the beacon's attribute is single-quoted, so escape ' as well
+  const attr = (v: string) => escapeHtml(v).replace(/'/g, "&#39;");
+  const consent = [
+    ...(a.ga4Id ? [`data-ga4="${attr(a.ga4Id)}"`] : []),
+    ...(a.clarityId ? [`data-clarity="${attr(a.clarityId)}"`] : []),
+    ...(a.appInsights ? [`data-appinsights="${attr(a.appInsights.connectionString)}"`, `data-role="${attr(a.appInsights.cloudRole)}"`] : []),
+  ];
+  return [
+    ...(a.ahrefsKey ? [`<script src="${AHREFS_SCRIPT}" data-key="${attr(a.ahrefsKey)}" data-no-link-click async></script>`] : []),
+    ...(a.cloudflareToken ? [`<script defer src="${CLOUDFLARE_BEACON_SCRIPT}" data-cf-beacon='${attr(JSON.stringify({ token: a.cloudflareToken }))}'></script>`] : []),
+    ...(consent.length > 0 ? [`<script async src="${CONSENT_SCRIPT}" ${consent.join(" ")}></script>`] : []),
+  ];
 }
 
 /**

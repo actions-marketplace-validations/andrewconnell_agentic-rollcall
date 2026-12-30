@@ -139,17 +139,22 @@ describe("the text pages", () => {
 });
 
 describe("the privacy page", () => {
-  const load = (on: boolean) => loadSite({ root: SITE_ROOT, analytics: { on, ahrefsKey: "test-ahrefs-key" } });
+  const load = (on: boolean) => loadSite({ root: SITE_ROOT, analytics: { on, ids: { AHREFS_ANALYTICS_ID: "test-ahrefs-key" } } });
   const text = (on: boolean) => renderTextPage(load(on), load(on).content.pages!.find((p) => p.slug === "privacy")!);
 
   it("says what the footer note says when the build counts visits", () => {
     const note = plainText(load(true).content.analytics!.privacyNote).replace(/\s+/g, " ");
-    expect(plainText(text(true))).toContain(note);
+    expect(plainText(text(true)).replace(/\s+/g, " ")).toContain(note);
     expect(text(true)).not.toContain("runs no analytics");
   });
 
   it("says that a build without analytics has none", () => {
     expect(text(false)).toContain("This copy of the site runs no analytics.");
-    expect(text(false)).not.toContain("counts visits");
+    expect(text(false)).not.toContain("Cookie Preferences");
+  });
+
+  it("links the cookie preferences in a paragraph of their own, and does not deny cookies", () => {
+    expect(text(true)).toContain("\n\n[Privacy policy](https://www.andrewconnell.com/pages/privacy-policy/) [Cookie Preferences](https://www.andrewconnell.com/#cookie-preferences)\n");
+    expect(text(true)).not.toMatch(/sets no cookies|without cookies/);
   });
 });
