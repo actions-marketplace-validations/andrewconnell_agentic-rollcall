@@ -14,7 +14,7 @@ const index = (...locs: string[]): string =>
 const on = (...paths: string[]): string[] => paths.map((path) => `https://a.test${path}`);
 
 const answer = ({ url = MAP, ...over }: Partial<Fetched>): Fetched => ({
-  url, finalUrl: url, status: 200, headers: new Headers(), body: '', bytes: 0, truncated: false, redirects: [], ...over,
+  url, finalUrl: url, status: 200, headers: new Headers(), body: '', bytes: 0, truncated: false, redirects: [], waited: 0, ...over,
 });
 
 // answers from `bodies`; a URL that is not there is a 404
