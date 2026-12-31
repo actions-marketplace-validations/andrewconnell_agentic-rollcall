@@ -12,6 +12,7 @@ The product rules:
 
 - Aggregate mode never judges: every verdict comes from one of the three scanners.
 - Own mode judges only through a check in `src/rules/` that is named by its rule id.
+- An add-on finding never changes a verdict or a count, and an add-on that is unavailable never fails a run.
 - No blended score or grade.
 - A scanner that is unavailable, or a check with status `error`, never fails the run and never fails `fail-on`.
 - A scanner check the catalog does not map is reported in `unmapped`, never dropped.
@@ -49,6 +50,7 @@ The project site has its own commands, run from `site/`: `npm run dev`, `npm run
 ```text
 src/               the action's and CLI's sources (main.ts and cli.ts are the entry points)
 src/own/           the own scanner's engine: config file, page selection, fetch layer, rule selection
+src/addons/        the add-ons: outside findings shown beside the rules of the own scanner
 src/rules/         the own scanner's checks, one file per rule id, and their registry (index.ts)
 test/              Vitest tests for src/
 dist/              the bundles and their licence notices (committed; CI fails when stale)
@@ -104,7 +106,7 @@ Config lives in `release-please-config.json` + `.release-please-manifest.json`, 
 
 GitHub Actions tests every PR and every push to `main`. `test-package.yml` type-checks, builds and tests the action and CLI, and fails when the committed `dist/` differs from a fresh build. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check. `test-site.yml` tests the project site in `site/`; it runs only for changes to the site or a file the page quotes, so it is not a required check. `site-pages.yml` deploys the site, `site-agent-checks.yml` scans the live site with this action weekly and after each deploy, and `site-monitor.yml` checks it daily. See [`docs/site.md`](docs/site.md).
 
-`catalog-canary.yml` runs weekly and on demand: it scans the URL in the `CANARY_URL` repository variable with all three scanners and the own scanner and opens an issue, or comments on the open one, when `catalog/rules.json` no longer matches the checks the three return. `scripts/canary-report.mts` writes the issue body, and lists in the job summary where the own scanner's verdicts differ from the others'. `.github/agentic-rollcall-canary.yml` keeps the own scanner from sending a `POST`, a question or a search, or asking an operation of the site's API. With the variable unset it scans nothing.
+`catalog-canary.yml` runs monthly and on demand: it scans the URL in the `CANARY_URL` repository variable with all three scanners and the own scanner and opens an issue, or comments on the open one, when `catalog/rules.json` no longer matches the checks the three return. `scripts/canary-report.mts` writes the issue body, and lists in the job summary where the own scanner's verdicts differ from the others'. `.github/agentic-rollcall-canary.yml` keeps the own scanner from sending a `POST`, a question or a search, or asking an operation of the site's API. With the variable unset it scans nothing.
 
 ### Action pins
 

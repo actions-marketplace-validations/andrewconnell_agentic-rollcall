@@ -2,6 +2,8 @@
 // trusted: it must not open an HTML tag, leave its table cell or make a
 // link to anything but a web address.
 
+import { neutralise } from '../neutralise.ts';
+
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 
 // keeps one long message from filling a page; longer than any that the
@@ -47,4 +49,32 @@ export function link(text: string, url: string): string {
   const href = webUrl(url);
   if (href === null) return inline(text);
   return `[${cell(text)}](${href})`;
+}
+
+// what stands for an empty text
+const NONE = '(none)';
+
+// white space, and characters that nobody sees: controls, marks that turn the direction of a
+// text or have no width, and halves of a character
+const UNSEEN = /[\s\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]+/gu;
+
+/** The text of an add-on on one line, at a length a person reads, or '(none)'. Not escaped. */
+export function plain(text: string): string {
+  return shorten(text).replace(UNSEEN, (run) => (/[\s\p{Cc}]/u.test(run) ? ' ' : '')).trim() || NONE;
+}
+
+/**
+ * The text of an add-on in markdown, outside a table. In a code span GitHub makes no link, mention,
+ * reference, image or emoji, and only a backtick could end it. An escape would show as typed, so a
+ * runner's `##[` is broken as everywhere else that no bracket is escaped.
+ */
+export function codeSpan(text: string): string {
+  const line = plain(text);
+  return line === NONE ? line : `\`${neutralise(line.replaceAll('`', 'ʼ'))}\``;
+}
+
+/** The same in a table cell, where a pipe ends the cell also inside a code span. */
+export function codeCell(text: string): string {
+  // a backslash before the escape could take it for its own, so a space parts them
+  return codeSpan(text).replace(/(?<=\\)\|/g, ' |').replaceAll('|', '\\|');
 }

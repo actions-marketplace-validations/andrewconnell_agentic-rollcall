@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { OwnOptions } from '../../src/own/config.ts';
 import { selectRules } from '../../src/own/select.ts';
 import type { Catalog, CatalogRule, Profile, Reach } from '../../src/types.ts';
+import { SOURCES } from '../stubs.ts';
 
 function rule(id: string, profiles: CatalogRule['profiles'] = ['base'], reach: Reach = 'local'): CatalogRule {
   return {
@@ -14,6 +15,7 @@ const CATALOG: Catalog = {
   version: 2,
   categories: ['c'],
   jobs: [{ id: 'job', title: 'Job' }],
+  sources: SOURCES,
   rules: [
     rule('ran'), rule('excluded'), rule('excluded-later'), rule('rendered', ['base'], 'browser'),
     rule('ranked', ['base'], 'hosted'), rule('dns', ['base'], 'public'), rule('unbuilt'),
@@ -25,7 +27,7 @@ const hasCheck = (id: string): boolean => !UNBUILT.has(id);
 
 function options(over: Partial<OwnOptions> = {}): OwnOptions {
   return {
-    site: 'https://a.test/', profiles: [], dns: [], pages: { list: [], sitemap: null }, exclude: [],
+    site: 'https://a.test/', profiles: [], dns: [], pages: { list: [], sitemap: null }, exclude: [], addons: {},
     maxPages: 100, local: false, ...over,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cell, inline, link, MESSAGE_CAP, shorten } from '../../src/render/markdown.ts';
+import { cell, codeCell, codeSpan, inline, link, MESSAGE_CAP, plain, shorten } from '../../src/render/markdown.ts';
 
 describe('markdown escaping', () => {
   it('keeps a table cell on one row and in one column', () => {
@@ -55,5 +55,35 @@ describe('shorten', () => {
 
   it('cuts no character in two', () => {
     expect(shorten(`${full.slice(1)}🔴`)).toBe(`${full.slice(1)}…`);
+  });
+});
+
+describe('plain', () => {
+  it('cuts first, then leaves one line of what a reader sees', () => {
+    expect(plain('a\r\n\t b\u2028c\u00A0 ')).toBe('a b c');
+    // controls, a bidirectional override and isolate, zero widths, half a character, a variation selector
+    expect(plain('a\u0000\u001B\u202E\u2066\u200B\u200D\u00AD\uD800\uFE0Fb🔴')).toBe('a b🔴');
+    expect(plain('a\u202E\u200Bb')).toBe('ab');
+    expect(plain('a \u200B\n\u202E b')).toBe('a b');
+    expect(plain('x'.repeat(1_000_000))).toBe(`${'x'.repeat(MESSAGE_CAP)}…`);
+  });
+});
+
+describe('codeSpan and codeCell', () => {
+  it('puts the text between backticks, with none in it, and escapes nothing else', () => {
+    expect(codeSpan(' a `b` ``` *c* <i>&\n# d | e ')).toBe('`a ʼbʼ ʼʼʼ *c* <i>& # d | e`');
+    expect(codeCell('a | b || c')).toBe('`a \\| b \\|\\| c`');
+  });
+
+  it('breaks the command form that a workflow runner reads anywhere', () => {
+    expect(codeSpan('a ##[error]b ###[x]')).toBe('`a ## [error]b ### [x]`');
+  });
+
+  it('lets no backslash in the text undo the escape of a pipe', () => {
+    expect(codeCell('a\\|b\\\\|c\\')).toBe('`a\\ \\|b\\\\ \\|c\\`');
+  });
+
+  it.each(['', ' \n ', '\u200B\u202E'])('names a text without anything to see: %j', (text) => {
+    expect([codeSpan(text), codeCell(text)]).toEqual(['(none)', '(none)']);
   });
 });

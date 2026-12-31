@@ -3,13 +3,14 @@ import { applyAcceptList } from '../../src/accept.ts';
 import { loadCatalog } from '../../src/catalog.ts';
 import { loadFixes } from '../../src/fixes.ts';
 import { escapeHtml, renderHtml } from '../../src/render/html.ts';
+import { FINDINGS_STYLE } from '../../src/render/html-style.ts';
 import { MESSAGE_CAP } from '../../src/render/markdown.ts';
 import { fixPrompts, type JobPrompts } from '../../src/render/prompts.ts';
 import type {
   CatalogRule, Cell, Detail, PageStatus, Report, Row, ScannerId, Status, Tally,
 } from '../../src/types.ts';
-import { JOBS } from '../stubs.ts';
-import { FIXES, mixedReport, OWN_SITE, ownReport, recorded } from './report-fixture.ts';
+import { JOBS, SOURCES } from '../stubs.ts';
+import { addonReport, FIXES, mixedReport, OWN_SITE, ownReport, recorded } from './report-fixture.ts';
 
 const HOSTILE = `</style><script>alert(1)</script>"'><img src=x onerror=alert(1)>`;
 const OPTIONS = { detail: {}, catalog: loadCatalog(), font: '', prompts: [] as JobPrompts[] };
@@ -67,12 +68,12 @@ interface Given { detail?: Detail; rules?: CatalogRule[]; font?: string; prompts
 
 function render(given: Report, options: Given = {}): string {
   const { detail = {}, rules = [], font = '', prompts = [] } = options;
-  return renderHtml(given, { detail, catalog: { jobs: JOBS, rules }, font, prompts });
+  return renderHtml(given, { detail, catalog: { jobs: JOBS, rules, sources: SOURCES }, font, prompts });
 }
 
 // the prompts that run.ts would build for a report
 function promptsOf(given: Report, jobs = JOBS): JobPrompts[] {
-  return fixPrompts(given, { catalog: { jobs, rules: [] }, fixes: FIXES });
+  return fixPrompts(given, { catalog: { jobs, rules: [], sources: SOURCES }, fixes: FIXES });
 }
 
 // what a browser shows, and copies, for text that escapeHtml wrote
@@ -179,7 +180,7 @@ describe('renderHtml: a safe document', () => {
     };
     const job = { id: 'job', title: HOSTILE };
     const rules = [{ ...loadCatalog().rules[0]!, id: 'one', description: HOSTILE }];
-    const html = renderHtml(given, { detail, catalog: { jobs: [job], rules }, font: '', prompts: [] });
+    const html = renderHtml(given, { detail, catalog: { jobs: [job], rules, sources: SOURCES.map((source) => ({ ...source, title: HOSTILE })) }, font: '', prompts: [] });
 
     expect(html).not.toMatch(/<(script|img)\b/i);
     expect(html.match(/<\/style>/g)).toHaveLength(1);
@@ -294,7 +295,7 @@ describe('renderHtml: the sections', () => {
         afdocs: found('fail', { link: 'https://a.test/check', pages: [at('a'), at('b', 'warn'), at('c', 'pass')] }),
       }, { job: 'b', severity: 'high', references: ['https://a.test/spec', 'https://a.test/check'] }),
     ]);
-    const html = section(renderHtml(given, { detail: {}, catalog: { jobs, rules }, font: '', prompts: [] }), 'fix-first');
+    const html = section(renderHtml(given, { detail: {}, catalog: { jobs, rules, sources: SOURCES }, font: '', prompts: [] }), 'fix-first');
     const [, first, second] = html.split('<details');
 
     expect(first).toMatch(/^ class="job" open>/);
@@ -542,6 +543,13 @@ describe('renderHtml: the own scanner', () => {
     expect(renderHtml(ownReport, { ...OPTIONS, catalog: { ...catalog, rules } })).not.toContain('See also');
   });
 
+  it('names the matching ids of an add-on after those of the scanners', () => {
+    const checks = { ahrefs: ['some issue'], afdocs: ['a-check'] };
+    const rules = catalog.rules.map((rule) => ({ ...rule, checks }));
+    expect(renderHtml(ownReport, { ...OPTIONS, catalog: { ...catalog, rules } }))
+      .toContain('See also: afdocs (a-check), Ahrefs (some issue)');
+  });
+
   it('says under the goal how its check judges the rule, and only where it judged', () => {
     const rules = catalog.rules.map((rule) => ({ ...rule, judging: 'More than <10> fail.' }));
     const told = (report: Report) => renderHtml(report, { ...OPTIONS, catalog: { ...catalog, rules } })
@@ -612,6 +620,162 @@ describe('renderHtml: the own scanner', () => {
   });
 });
 
+describe('renderHtml: add-ons', () => {
+  const page = (given: Report) => renderHtml(given, OPTIONS);
+  const [block] = addonReport.addons!;
+  const withBlock = (over: Partial<typeof block>, given: Report = addonReport): Report =>
+    ({ ...given, addons: [{ ...block!, ...over }] });
+  const NOTE = "Ahrefs (as of Ahrefs&#39; last crawl): ";
+  const accept = (given: Report) => applyAcceptList(given, [{ rule: 'image-alt-text', reason: 'x', pin: null }], new Map());
+  const without = ({ addons: _addons, ...given }: Report): Report => given;
+  const card = (given: Report) => words(section(page(given), 'summary').split('<article').at(-1)!);
+
+  // all that findings add to the page, taken out again
+  const stripped = (html: string) => html
+    .replace(FINDINGS_STYLE, '')
+    .replace(/<section id="addon-[^]*?<\/section>\n/g, '')
+    .replace(/\n<article class="card">\n<h2><a href="https:\/\/ahrefs[^]*?<\/article>/g, '')
+    .replace(/<p>Ahrefs(?: \(as of|:)[^\n]*<\/p>\n/g, '');
+
+  it('has a card that says how many findings there are, and why there may be more', () => {
+    expect(card(addonReport)).toContain("Ahrefs 7 findings, as of Ahrefs&#39; last crawl; in no count");
+    expect(card(withBlock({ findings: [], note: 'may be <cut>' })))
+      .toContain("No findings, as of Ahrefs&#39; last crawl. Note: may be &lt;cut&gt;");
+    expect(card(withBlock({ available: false, reason: '<b>no</b> key', asOf: null, findings: [] })))
+      .toContain('Ahrefs Unavailable: &lt;b&gt;no&lt;/b&gt; key');
+  });
+
+  it('says a finding under its rule, below what the scanner said', () => {
+    const line = `${NOTE}Images without a text (Error, crawled: 12)</p>`;
+    expect(section(page(addonReport), 'fix-first')).toMatch(/<b>Rollcall[^\n]*\n<p>Ahrefs \(as of/);
+    expect(section(page(addonReport), 'fix-first')).toContain(line);
+    expect(section(page(addonReport), 'warnings')).toContain(`${NOTE}Index file is incomplete (Warning, crawled: 1)</p>`);
+    expect(section(page(accept(addonReport)), 'accepted')).toContain(line);
+    expect(section(page({ ...mixedReport, addons: addonReport.addons! }), 'fix-first')).toContain(line);
+  });
+
+  it('folds the findings into two sections around the rules', () => {
+    const html = page({ ...addonReport, unmapped: [row('afdocs:x', 'pass', { afdocs: found('pass') })] });
+    expect(ids(html)).toEqual([
+      'summary', 'fix-first', 'pages', 'warnings', 'not-run', 'addon-ahrefs', 'rules', 'unmapped', 'addon-ahrefs-unmapped',
+    ]);
+    const mapped = words(section(html, 'addon-ahrefs'));
+    expect(mapped).toContain("Findings of Ahrefs From Ahrefs, as of Ahrefs&#39; last crawl, not of this scan. A finding changes no result and is in no count.");
+    expect(mapped).toContain('6 findings Rule Finding Level crawled This scan');
+    expect(mapped).toContain('Page is not cited Warning 14 not judged: needs a hosted service');
+    expect(section(html, 'addon-ahrefs')).not.toContain('class="dot"');
+    expect(words(section(html, 'addon-ahrefs-unmapped'))).toContain('1 finding Finding Level crawled &lt;img src=x&gt; | [a](javascript:x) ##[error] Error 5');
+    expect(ids(page(withBlock({ findings: [] })))).not.toContain('addon-ahrefs');
+    expect(ids(page(withBlock({ findings: block!.findings.slice(-1) })))).not.toContain('addon-ahrefs');
+  });
+
+  it.each<[string, (given: Report) => Report]>([
+    ['a run', (given) => given],
+    ['a run with an accepted rule', accept],
+    ['a mixed run', (given) => ({ ...mixedReport, ...(given.addons && { addons: given.addons }) })],
+  ])('changes nothing else of the page of %s', (_name, of) => {
+    const plain = page(of(ownReport));
+    const many = Array.from({ length: 300 }, () => block!.findings[0]!);
+    for (const given of [addonReport, withBlock({ findings: many }), withBlock({ available: false, reason: 'x', asOf: null, findings: [] })]) {
+      expect(page(of(given))).not.toBe(plain);
+      expect(stripped(page(of(given)))).toBe(plain);
+    }
+    expect(page(without(of(addonReport)))).toBe(plain);
+  });
+
+  it('has the same elements and attributes for hostile text as for harmless text', () => {
+    const shown = (text: string) => {
+      const finding = { ...block!.findings[0]!, id: text, message: text, level: text, countField: text };
+      return page(withBlock({ asOf: text, note: text, findings: [finding, { ...finding, rule: null }] }));
+    };
+    const tags = (html: string) => html.match(/<[^>]*>/g);
+    expect(tags(shown(`${HOSTILE}\u202E</td></section><!--`))).toEqual(tags(shown('text')));
+    expect(shown('a\u202Eb')).not.toContain('\u202E');
+  });
+
+  it('has styles for the findings only on a page that shows some', () => {
+    expect(page(addonReport)).toContain(`${FINDINGS_STYLE}</style>`);
+    for (const given of [ownReport, recorded<Report>('report.json'), withBlock({ findings: [] })]) {
+      expect(page(given)).not.toContain('addon-');
+    }
+  });
+
+  it('names a text that is empty, and leaves out a level that is none', () => {
+    const html = page(withBlock({ findings: [{ ...block!.findings[0]!, message: '\u200B', level: null }] }));
+    expect(words(section(html, 'addon-ahrefs'))).toContain('Images have a text alternative (none) 12 fails');
+  });
+
+  it('writes the reason of a skipped check as text', () => {
+    const rows = addonReport.rows.map((one) => (one.ruleId === 'document-title'
+      ? { ...one, verdict: 'skip' as const, cells: { rollcall: found('skip', { message: HOSTILE }) } } : one));
+    expect(section(page({ ...addonReport, rows }), 'addon-ahrefs')).toContain('<td>not judged: skipped: &lt;/style&gt;&lt;script&gt;');
+  });
+
+  it('shows the first findings of very many, and how many there are', () => {
+    const many = (rule: string | null) => Array.from({ length: 100_000 }, () => ({ ...block!.findings[0]!, rule }));
+    const html = page(withBlock({ findings: [...many('image-alt-text'), ...many(null)] }));
+    for (const id of ['addon-ahrefs', 'addon-ahrefs-unmapped']) {
+      expect(words(section(html, id))).toContain('The first 100 are shown, and 99900 more are in report.json.');
+      expect(section(html, id)).toContain('100000 findings');
+      expect(section(html, id).match(/<tr>/g)).toHaveLength(101);
+    }
+    expect(section(html, 'fix-first')).toContain('<p>Ahrefs: 99990 more findings for this rule are in report.json</p>');
+  });
+});
+
+describe('renderHtml: prompts beside add-ons', () => {
+  const catalog = loadCatalog();
+  const page = (given: Report) => renderHtml(given, { ...OPTIONS, prompts: fixPrompts(given, { catalog, fixes: FIXES }) });
+  const promptBlocks = (html: string) => html.match(/<details class="prompt">[^]*?<\/details>/g)!;
+  // a finding for every rule, so that each rule with a prompt has both
+  const [block] = addonReport.addons!;
+  const everywhere = (given: Report): Report => ({
+    ...given,
+    addons: [{ ...block!, findings: [...given.rows.map(({ ruleId }) => ({ ...block!.findings[0]!, rule: ruleId })), ...block!.findings] }],
+  });
+
+  it.each<[string, Report]>([['an own run', ownReport], ['a mixed run', mixedReport]])(
+    'keeps every prompt block of %s as it is without findings',
+    (_name, without) => {
+      const plain = promptBlocks(page(without));
+      expect(plain.length).toBeGreaterThan(1);
+      expect(promptBlocks(page(everywhere(without)))).toEqual(plain);
+    },
+  );
+
+  it('says a finding before the prompt of its rule, and not in it', () => {
+    const html = page(everywhere(ownReport));
+    for (const id of ['fix-first', 'warnings']) {
+      expect(section(html, id)).toMatch(/<p>Ahrefs \(as of[^]*<details class="prompt">/);
+    }
+    expect(promptBlocks(html).join('')).not.toContain('Ahrefs');
+    for (const id of ['addon-ahrefs', 'addon-ahrefs-unmapped']) {
+      expect(section(html, id)).not.toBe('');
+      expect(section(html, id)).not.toContain('class="prompt"');
+    }
+  });
+
+  it('shares no id and no accessible name between the two', () => {
+    const html = page(everywhere(ownReport));
+    const all = [...html.matchAll(/\sid="([^"]*)"/g)].map(([, id]) => id);
+    expect(new Set(all).size).toBe(all.length);
+    expect(promptBlocks(html).join('')).not.toMatch(/\sid="/);
+
+    const names = (part: string) => [
+      ...[...part.matchAll(/aria-label="([^"]*)"/g)].map(([, name]) => name!),
+      ...[...part.matchAll(/<(h2|summary)>([^]*?)<\/\1>/g)].map(([, , name]) => words(name!)),
+    ];
+    const regions = [...html.matchAll(/role="region" aria-label="([^"]*)"/g)].map(([, name]) => name);
+    expect(regions).toEqual(expect.arrayContaining(['Findings by rule', 'Findings without a rule']));
+    expect(new Set(regions).size).toBe(regions.length);
+    const ofPrompts = names(promptBlocks(html).join(''));
+    const ofAddons = names(section(html, 'addon-ahrefs') + section(html, 'addon-ahrefs-unmapped'));
+    expect(new Set(ofPrompts).size).toBe(ofPrompts.length);
+    expect(ofAddons).toContain('Findings of Ahrefs');
+    expect(ofPrompts.filter((name) => ofAddons.includes(name))).toEqual([]);
+  });
+});
+
 describe('renderHtml: the prompts', () => {
   const textsOf = (prompts: JobPrompts[]) => prompts.flatMap(({ rules }) => rules);
 
@@ -645,7 +809,7 @@ describe('renderHtml: the prompts', () => {
       failing('one', { job: 'a', severity: 'high' }), failing('two', { job: 'a' }), failing('three', { job: 'b' }),
     ]);
     const prompts = promptsOf(given, jobs);
-    const html = section(renderHtml(given, { ...OPTIONS, catalog: { jobs, rules: [] }, prompts }), 'fix-first');
+    const html = section(renderHtml(given, { ...OPTIONS, catalog: { jobs, rules: [], sources: SOURCES }, prompts }), 'fix-first');
     const [, first, second] = html.split('<details class="job"');
     expect(first).toMatch(/<\/summary>\n<details class="prompt"><summary aria-label="Prompt to fix the whole job \(2 rules\): Do a">Prompt to fix the whole job \(2 rules\)<\/summary>/);
     expect(blocks(first!)).toHaveLength(3);
@@ -656,7 +820,7 @@ describe('renderHtml: the prompts', () => {
   it('gives no two blocks of the same kind and size the same accessible name', () => {
     const jobs = [{ id: 'a', title: 'Do "a"' }, { id: 'b', title: 'Do b' }];
     const given = report(['a', 'b'].flatMap((job) => [failing(`${job}-one`, { job }), failing(`${job}-two`, { job })]));
-    const html = renderHtml(given, { ...OPTIONS, catalog: { jobs, rules: [] }, prompts: promptsOf(given, jobs) });
+    const html = renderHtml(given, { ...OPTIONS, catalog: { jobs, rules: [], sources: SOURCES }, prompts: promptsOf(given, jobs) });
     const names = [...html.matchAll(/<details class="prompt"><summary aria-label="([^"]*)">/g)].map(([, name]) => name);
     expect(names).toHaveLength(6);
     expect(new Set(names).size).toBe(6);

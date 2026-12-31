@@ -1,15 +1,17 @@
+import { micromark } from 'micromark';
+import { gfmTable, gfmTableHtml } from 'micromark-extension-gfm-table';
 import { describe, expect, it } from 'vitest';
 import { applyAcceptList } from '../../src/accept.ts';
 import { loadCatalog } from '../../src/catalog.ts';
-import { MESSAGE_CAP } from '../../src/render/markdown.ts';
+import { MESSAGE_CAP, plain, shorten } from '../../src/render/markdown.ts';
 import {
   renderBrief, renderFailingPages, renderScorecard, renderSummary, SUMMARY_CAP_BYTES,
 } from '../../src/render/scorecard.ts';
 import type {
   CatalogRule, Cell, Detail, PageStatus, Report, Row, ScannerId, Status, Tally,
 } from '../../src/types.ts';
-import { JOBS } from '../stubs.ts';
-import { mixedReport, OWN_SITE, ownReport } from './report-fixture.ts';
+import { JOBS, SOURCES } from '../stubs.ts';
+import { addonReport, mixedReport, OWN_SITE, ownReport } from './report-fixture.ts';
 
 function page(name: string, status: Status = 'fail'): PageStatus {
   return { url: `https://example.com/${name}`, status };
@@ -71,7 +73,7 @@ function report(extra: Partial<Report> = {}): Report {
 }
 
 const FULL_REPORT = 'Full report: [report.html](report.html)';
-const OPTIONS = { catalog: { jobs: JOBS, rules: [] }, fullReport: FULL_REPORT };
+const OPTIONS = { catalog: { jobs: JOBS, rules: [], sources: SOURCES }, fullReport: FULL_REPORT };
 const ZERO: Tally = { pass: 0, warn: 0, fail: 0, skip: 0, applicable: 0 };
 
 function render(
@@ -81,7 +83,7 @@ function render(
   rules: CatalogRule[] = [],
 ) {
   return renderScorecard(report(extra), {
-    detail, failingPagesCap: cap, catalog: { jobs: JOBS, rules }, fullReport: FULL_REPORT,
+    detail, failingPagesCap: cap, catalog: { jobs: JOBS, rules, sources: SOURCES }, fullReport: FULL_REPORT,
   });
 }
 
@@ -164,7 +166,7 @@ describe('renderScorecard', () => {
         failing('1', { job: 'a', severity: 'low' }), failing('2', { job: 'b' }),
         failing('3', { job: 'c', severity: 'high' }), failing('4', { job: 'c' }),
       ],
-    }), { ...OPTIONS, catalog: { jobs, rules: [] } });
+    }), { ...OPTIONS, catalog: { jobs, rules: [], sources: SOURCES } });
 
     expect(brief.split('\n')[0]).toBe('## 4 rules fail on https://example.com/, in 3 jobs');
     expect(section(brief, 'Fix first')).toEqual([
@@ -925,7 +927,7 @@ describe('accepted rules', () => {
       rows: [bad(), row('fine', {})], tally, acceptList: { unused: ['fine'], unmatchedPins: [] },
     }), {
       detail: { afdocs: [{ kind: 'table', heading: 'T', columns: ['Text'], rows: texts }] },
-      failingPagesCap: 5, catalog: { jobs: JOBS, rules: RULES }, fullReport: FULL_REPORT, path: 'out/scorecard.md',
+      failingPagesCap: 5, catalog: { jobs: JOBS, rules: RULES, sources: SOURCES }, fullReport: FULL_REPORT, path: 'out/scorecard.md',
     });
 
     expect(summary).toContain('· ☑️ 1 accepted\n');
@@ -1062,6 +1064,23 @@ describe('the own scanner', () => {
     expect(renderScorecard(ownReport, { ...using, catalog: { ...catalog, rules } })).not.toContain('See also');
   });
 
+  it('writes the title of a source as text', () => {
+    const sources = SOURCES.map((source) => ({ ...source, title: '<b>[x](y)' }));
+    const rows = [row('one', { afdocs: found('fail') }, { verdict: 'fail', accepted: { reason: 'x' } })];
+    const markdown = renderScorecard(report({ rows }), {
+      detail: {}, failingPagesCap: 5, catalog: { jobs: JOBS, rules: [], sources }, fullReport: FULL_REPORT,
+    });
+    expect(markdown).toContain('  - &lt;b&gt;\\[x\\](y) 🔴');
+    expect(markdown).not.toContain('<b>[x]');
+  });
+
+  it('names the matching ids of an add-on after those of the scanners', () => {
+    const checks = { ahrefs: ['some issue'], afdocs: ['a-check'] };
+    const rules = catalog.rules.map((rule) => ({ ...rule, checks }));
+    expect(renderScorecard(ownReport, { ...using, catalog: { ...catalog, rules } }))
+      .toContain('See also: afdocs (a-check), Ahrefs (some issue)');
+  });
+
   it('says under the goal how its check judges the rule, and only where it judged', () => {
     const rules = catalog.rules.map((rule) => ({ ...rule, judging: `More than <10> [${rule.id}] fail.` }));
     const told = (report: Report) => renderScorecard(report, { ...using, catalog: { ...catalog, rules } })
@@ -1157,5 +1176,164 @@ describe('the own scanner', () => {
       expect(mixed).not.toContain('See also');
       expect(titles(mixed)).toEqual(expect.arrayContaining(['Excluded (1)', 'Not checked (5)']));
     });
+  });
+});
+
+describe('add-ons', () => {
+  const catalog = loadCatalog();
+  const using = { detail: {}, failingPagesCap: 5, catalog, fullReport: FULL_REPORT };
+  const markdown = (given: Report) => renderScorecard(given, using);
+  const [block] = addonReport.addons!;
+  const withBlock = (over: Partial<typeof block>, given: Report = addonReport): Report =>
+    ({ ...given, addons: [{ ...block!, ...over }] });
+  const LINE = '- [Ahrefs](https://ahrefs.com/site-audit): ';
+  const NOTE = "  - Ahrefs (`as of Ahrefs' last crawl`): ";
+  const accept = (given: Report) => applyAcceptList(given, [{ rule: 'image-alt-text', reason: 'x', pin: null }], new Map());
+  const without = ({ addons: _addons, ...given }: Report): Report => given;
+
+  // all that findings add to a scorecard, taken out again
+  const stripped = (text: string) => text
+    .replace(/<details><summary><b>(Findings|Unmapped findings) of Ahrefs[^]*?<\/details>\n\n?/g, '')
+    .split('\n').filter((line) => !line.startsWith(LINE) && !line.startsWith(NOTE) && !line.startsWith('  - Ahrefs: ')).join('\n')
+    .trimEnd();
+
+  it('matches its snapshot', async () => {
+    await expect(markdown(addonReport)).toMatchFileSnapshot('./__snapshots__/scorecard-addons.md');
+  });
+
+  it('says a finding under its rule, below what the scanner said', () => {
+    const lines = (title: string, given = addonReport) => section(markdown(given), title);
+    const after = (found: string[], line: string) => found[found.findIndex((text) => text.startsWith('  - rollcall') || text.includes('Rollcall 🔴')) + 1] === line;
+    expect(after(lines('Failing rules'), `${NOTE}\`Images without a text\` (\`Error\`, \`crawled\`: 12)`)).toBe(true);
+    expect(after(lines('Warnings'), `${NOTE}\`Index file is incomplete\` (\`Warning\`, \`crawled\`: 1)`)).toBe(true);
+    expect(after(lines('Accepted', accept(addonReport)), `${NOTE}\`Images without a text\` (\`Error\`, \`crawled\`: 12)`)).toBe(true);
+    expect(lines('Failing rules', { ...mixedReport, addons: addonReport.addons! })).toContain(`${NOTE}\`Images without a text\` (\`Error\`, \`crawled\`: 12)`);
+  });
+
+  it('lists the findings around the table of all rules, in the order of the sections', () => {
+    const names = titles(markdown({ ...addonReport, unmapped: [row('afdocs:x', { afdocs: found('pass') })] }));
+    expect(names).toEqual([
+      'Failing rules (1)', 'Warnings (1)', 'Excluded (1)', 'Not checked (5)', 'Could not be checked (1)', 'Findings of Ahrefs (6)',
+      'All rules (4)', 'Unmapped checks (1)', 'Unmapped findings of Ahrefs (1)', 'Pages to fix, or that could not be checked (3)',
+    ]);
+  });
+
+  it('shows them in the brief, and in a summary that is too long', () => {
+    const line = `${LINE}7 findings, \`as of Ahrefs' last crawl\`; in no count`;
+    const detail: Detail = {
+      rollcall: [{ kind: 'table', heading: 'T', columns: ['Text'], rows: Array<string[]>(1100).fill(['x'.repeat(MESSAGE_CAP)]) }],
+    };
+    const summary = renderSummary(addonReport, { ...using, detail, path: 'out/scorecard.md' });
+    expect(summary).toContain('This scorecard is shortened');
+    for (const text of [renderBrief(addonReport, using), summary]) expect(text.split('\n')).toContain(line);
+  });
+
+  it('shows the note beside the name, and the reason of one that is unavailable', () => {
+    expect(markdown(withBlock({ findings: [], note: 'may be <cut> @short' })).split('\n'))
+      .toContain(`${LINE}no findings, \`as of Ahrefs' last crawl\`. Note: \`may be <cut> @short\``);
+    const down = markdown(withBlock({ available: false, reason: 'see [x](https://evil.test)', asOf: null, findings: [] }));
+    expect(down.split('\n')).toContain(`${LINE}unavailable: \`see [x](https://evil.test)\``);
+    expect(titles(down).join()).not.toContain('Ahrefs');
+  });
+
+  it.each<[string, (given: Report) => Report]>([
+    ['a run', (given) => given],
+    ['a run with an accepted rule', accept],
+    ['a mixed run', (given) => ({ ...mixedReport, ...(given.addons && { addons: given.addons }) })],
+  ])('changes nothing else of the scorecard of %s', (_name, of) => {
+    const plain = markdown(of(ownReport));
+    const many = Array.from({ length: 300 }, () => block!.findings[0]!);
+    expect(plain).not.toContain('Ahrefs (`as of');
+    for (const given of [addonReport, withBlock({ findings: many }), withBlock({ available: false, reason: 'x', asOf: null, findings: [] })]) {
+      expect(markdown(of(given))).not.toBe(plain);
+      expect(stripped(markdown(of(given)))).toBe(plain.trimEnd());
+      expect(renderFailingPages(of(given))).toBe(renderFailingPages(of(ownReport)));
+    }
+    expect(markdown(without(of(addonReport)))).toBe(plain);
+  });
+
+  // each in every place where a scorecard shows a text of an add-on
+  const HEX = '1234567890abcdef1234567890abcdef12345678';
+  it.each([
+    ':tada:', ':octocat:', 'a:+1:b', '::tada::', ':shipit:', HEX, 'deadbee', `a ${HEX} b`, 'ABC-123',
+    '@octocat', '@org/team', 'a @octocat, b', '(@octocat)', '@\u200Boctocat', '#123', 'owner/repo#1', 'o/r@deadbee', 'GH-1', 'gh-12',
+    'https://evil.test/x', 'HTTP://EVIL.TEST', 'http:\u200B//evil.test', 'ftp://evil.test', 'www.evil.test', 'WWW.evil.test',
+    'evil.test/path', 'mailto:a@evil.test', 'xmpp:a@evil.test', 'a@evil.test', 'javascript:alert(1)', 'data:text/html,x',
+    '[x](javascript:1)', '[x](https://evil.test)', '![x](http://evil.test/p.png)', '[x][y]', '[x]: http://evil.test', '[^1]', '[^1]: x', '[ ] a',
+    '<https://evil.test>', '<img src=x onerror=1>', '<!-- -->', '<!--', '<script>alert(1)</script>', '</details>', '</code>',
+    '</summary></b>', '<svg/onload=1>', '<?x', '<![CDATA[', '&#64;octocat', '&commat;octocat', '&lt;b&gt;', '&amp;', '&#96;',
+    '`a`', '``b``', '```', '```js', '` a', 'a `', '\\`', '~~~', '*a*', '**b**', '_c_', '__d__', '~~e~~', '~f~', '***',
+    'a | b', '|', '||', '\\|', '\\\\|', 'a \\', '\\\\', '| --- |', '---', '===', '# a', 'a\n# b', 'a\n\n- b', 'a\n> b', 'a\n\n    b', '1. a', '+ a',
+    '::set-output name=a::b', '\n::error::x', '##[error]x', '$x$', '$$x$$', '\u202Ea\u2066b', 'a\tb', '\u0000a', "'", '"', '=cmd', '\u2028a',
+    'x'.repeat(1_000_000), '`'.repeat(3000), '|'.repeat(3000),
+  ])('shows %j as one piece of code, and nothing else', (text) => {
+    const [first] = block!.findings;
+    const page = (value: string) => micromark(
+      markdown(withBlock({ asOf: value, note: value, findings: ['image-alt-text', 'sitemap', null].map((rule) => ({
+        ...first!, message: value, level: value, countField: value, rule,
+      })) })) + markdown(withBlock({ available: false, reason: value, asOf: null, findings: [] })),
+      { allowDangerousHtml: true, extensions: [gfmTable()], htmlExtensions: [gfmTableHtml()] },
+    );
+    const codes = (html: string) => [...html.matchAll(/<code>([^<]*)<\/code>/g)].map((match) => match[1]!);
+    const html = page(text);
+
+    // the page is that of a harmless text, but for what stands inside the code
+    const outside = (all: string) => all.replace(/<code>[^<]*<\/code>/g, '<code></code>');
+    expect(outside(html)).toBe(outside(page('text')));
+    const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+    const written = (value: string) => value.replace(/[&<>"]/g, (found) => entities[found]!);
+    const line = plain(text).replaceAll('`', 'ʼ').replaceAll('##[', '## [');
+    const short = shorten(line, 40);
+    // a cell parts a backslash from the pipe after it
+    const expected = [line, short].flatMap((value) => [value, value.replace(/(?<=\\)\|/g, ' |')]).map(written);
+    expect(codes(html)).toHaveLength(codes(page('text')).length);
+    expect(codes(html).filter((code) => !expected.includes(code))).toEqual([]);
+  });
+
+  it('names the source once under a rule that has a finding of it', () => {
+    const rules = catalog.rules.map((rule) => ({ ...rule, checks: { ...rule.checks, ahrefs: ['some issue'] } }));
+    const lines = (given: Report) => section(renderScorecard(given, { ...using, catalog: { ...catalog, rules } }), 'Failing rules')
+      .filter((line) => line.startsWith('  - See also'));
+    expect(lines(ownReport)).toEqual(['  - See also: IsAgentReady (ia.image-alt), Ahrefs (some issue)']);
+    expect(lines(addonReport)).toEqual(['  - See also: IsAgentReady (ia.image-alt)']);
+    expect(lines(withBlock({ findings: block!.findings.slice(1) }))).toEqual(lines(ownReport));
+  });
+
+  it('writes the reason of a skipped check as code, in its cell', () => {
+    const rows = addonReport.rows.map((row) => (row.ruleId === 'document-title'
+      ? { ...row, verdict: 'skip' as const, cells: { rollcall: found('skip', { message: 'a | <b> @someone https://a.test/' }) } } : row));
+    expect(markdown({ ...addonReport, rows })).toContain('| 3 | not judged: skipped: `a \\| <b> @someone https://a.test/` |');
+  });
+
+  it('leaves the findings out of a job summary that is too long with them, and nothing else', () => {
+    const options = { ...using, path: 'out/scorecard.md' };
+    const wide = '界'.repeat(MESSAGE_CAP);
+    const given = withBlock({ findings: Array.from({ length: 100 }, () => ({ ...block!.findings.at(-1)!, message: wide })) });
+    const table = (length: number): Detail => ({
+      rollcall: [{ kind: 'table', heading: 'T', columns: ['Text'], rows: Array.from({ length }, () => ['x'.repeat(MESSAGE_CAP)]) }],
+    });
+
+    expect(renderSummary(given, { ...options, detail: {} })).toBe(markdown(given));
+    const detail = table(800);
+    const summary = renderSummary(given, { ...options, detail });
+    expect(Buffer.byteLength(summary)).toBeLessThanOrEqual(SUMMARY_CAP_BYTES);
+    expect(summary).toContain('findings, `as of');
+    expect(summary).not.toContain('Findings of Ahrefs');
+    const NOTE_OUT = 'The findings of the add-ons are left out, because this scorecard is too long for a job summary with them. '
+      + 'The full scorecard is in the output file out/scorecard.md.\n';
+    expect(summary.endsWith(`\n\n${NOTE_OUT}`)).toBe(true);
+    expect(stripped(summary.replace(NOTE_OUT, ''))).toBe(stripped(renderScorecard(without(given), { ...using, detail })));
+
+    // too long also without them
+    expect(renderSummary(given, { ...options, detail: table(1100) })).toContain('This scorecard is shortened');
+  });
+
+  it('shows the first findings of very many, and how many there are', () => {
+    const many = (rule: string | null) => Array.from({ length: 100_000 }, () => ({ ...block!.findings[0]!, rule }));
+    const text = markdown(withBlock({ findings: [...many('image-alt-text'), ...many(null)] }));
+    expect(titles(text)).toEqual(expect.arrayContaining(['Findings of Ahrefs (100000)', 'Unmapped findings of Ahrefs (100000)']));
+    expect(text.split('The first 100 are shown, and 99900 more are in report.json.')).toHaveLength(3);
+    expect(text).toContain('  - Ahrefs: 99990 more findings for this rule are in report.json');
+    expect(text.length).toBeLessThan(50_000);
   });
 });

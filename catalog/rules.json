@@ -19,6 +19,13 @@
     { "id": "webmcp", "title": "Offer page actions through WebMCP" },
     { "id": "payments", "title": "Support agent payments" }
   ],
+  "sources": [
+    { "id": "isitagentready", "title": "IsItAgentReady", "link": "https://isitagentready.com/", "kind": "scanner" },
+    { "id": "isagentready", "title": "IsAgentReady", "link": "https://isagentready.com/", "kind": "scanner" },
+    { "id": "afdocs", "title": "afdocs", "link": "https://afdocs.dev/", "kind": "scanner" },
+    { "id": "rollcall", "title": "Rollcall", "link": "https://github.com/andrewconnell/agentic-rollcall", "kind": "scanner" },
+    { "id": "ahrefs", "title": "Ahrefs", "link": "https://ahrefs.com/site-audit", "kind": "addon" }
+  ],
   "rules": [
     {
       "id": "robots-txt",
@@ -271,7 +278,9 @@
       "profiles": ["content", "docs", "ecommerce", "app"],
       "reach": "hosted",
       "judges": "page",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["page not cited in ai answers"]
+      }
     },
     {
       "id": "ai-citations-kept",
@@ -285,7 +294,9 @@
       "profiles": ["content", "docs", "ecommerce", "app"],
       "reach": "hosted",
       "judges": "page",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["page lost ai citations"]
+      }
     },
     {
       "id": "ai-catalog",
@@ -362,7 +373,9 @@
       "profiles": ["content", "docs", "ecommerce"],
       "reach": "hosted",
       "judges": "page",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["changed pages not submitted to indexnow"]
+      }
     },
     {
       "id": "https",
@@ -425,7 +438,9 @@
       "profiles": ["content", "docs", "ecommerce", "app"],
       "reach": "local",
       "judges": "page",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["indexable page blocked from all ai search bots"]
+      }
     },
     {
       "id": "no-login-wall",
@@ -558,7 +573,9 @@
       "profiles": ["content", "docs", "ecommerce", "app"],
       "reach": "public",
       "judges": "site",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["slow server response for ai crawlers"]
+      }
     },
     {
       "id": "ai-crawler-rules",
@@ -592,7 +609,8 @@
       "references": ["https://agentdocsspec.com/spec/web/"],
       "checks": {
         "isagentready": ["ia.server-rendered-content"],
-        "afdocs": ["rendering-strategy"]
+        "afdocs": ["rendering-strategy"],
+        "ahrefs": ["main content requires javascript rendering"]
       }
     },
     {
@@ -712,7 +730,8 @@
       "judges": "page",
       "references": ["https://agentdocsspec.com/spec/web/"],
       "checks": {
-        "afdocs": ["page-size-transfer"]
+        "afdocs": ["page-size-transfer"],
+        "ahrefs": ["page size exceeds 2 mb crawl limit"]
       }
     },
     {
@@ -964,7 +983,8 @@
       "judges": "page",
       "references": ["https://schema.org/"],
       "checks": {
-        "isagentready": ["ia.high-value-schema"]
+        "isagentready": ["ia.high-value-schema"],
+        "ahrefs": ["article page missing article schema", "product page missing product schema"]
       }
     },
     {
@@ -998,7 +1018,8 @@
       "judges": "page",
       "references": ["https://schema.org/FAQPage"],
       "checks": {
-        "isagentready": ["ia.faq-schema"]
+        "isagentready": ["ia.faq-schema"],
+        "ahrefs": ["faq page missing faqpage schema"]
       }
     },
     {
@@ -1014,7 +1035,9 @@
       "profiles": ["content", "ecommerce"],
       "reach": "local",
       "judges": "page",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["category page missing itemlist schema"]
+      }
     },
     {
       "id": "content-dates",
@@ -1030,7 +1053,8 @@
       "judges": "page",
       "references": ["https://schema.org/dateModified"],
       "checks": {
-        "isagentready": ["ia.content-freshness"]
+        "isagentready": ["ia.content-freshness"],
+        "ahrefs": ["article page missing machine-readable dates"]
       }
     },
     {
@@ -1046,7 +1070,9 @@
       "profiles": ["content", "docs"],
       "reach": "local",
       "judges": "page",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["cited content not refreshed in 12+ months", "content not refreshed in 12+ months"]
+      }
     },
     {
       "id": "modified-date-accurate",
@@ -1060,7 +1086,9 @@
       "profiles": ["content", "docs"],
       "reach": "hosted",
       "judges": "page",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["date modified missing or not updated after content change"]
+      }
     },
     {
       "id": "content-distinct",
@@ -1074,7 +1102,9 @@
       "profiles": ["content", "ecommerce"],
       "reach": "hosted",
       "judges": "page",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["similar ai-generated content"]
+      }
     },
     {
       "id": "docs-pages-structured",
@@ -1598,7 +1628,7 @@
       "id": "agent-checkout",
       "title": "Checkout accepts agent payments",
       "description": "A store lets an agent complete a purchase through a payment method made for agents.",
-      "judging": "With GET, asks for a UCP profile, an ACP document and an agent card (up to 4 requests), then as the x402 rule does, with up to 5 GET operations that the document describes as paid and that need no value, only on the site's exact origin, without a body, credentials or following a redirect. HTTP defines GET as safe. As a precaution, not a guarantee, it leaves out one with a query, with a word of buying or changing something in English or several other European languages, or under an API address of the ACP or UCP file. Excluding x402, mpp and agent-checkout stops these requests. It looks for a checkout, AP2 or payment terms, and stops at the first. It skips when only operations it did not ask could give a way. It warns, and never fails, when a store shows none, because an agreement with a platform leaves no public trace. The judging of the acp rule says what a store is.",
+      "judging": "With GET, asks for a UCP profile, an ACP document and an agent card (up to 4 requests), then as the x402 rule does, with up to 5 GET operations that the document describes as paid and that need no value and no sign-in (a security scheme of MPP or x402 is none), only on the site's exact origin, without a body, credentials or following a redirect. HTTP defines GET as safe. As a precaution, not a guarantee, it leaves out one with a query, with a word of buying or changing something in English or several other European languages, or under an API address of the ACP or UCP file. Excluding x402, mpp and agent-checkout stops these requests. It looks for a checkout, AP2 or payment terms, and stops at the first. It skips when only operations it did not ask could give a way. It warns, and never fails, when a store shows none, because an agreement with a platform leaves no public trace. The judging of the acp rule says what a store is.",
       "category": "interfaces",
       "job": "payments",
       "severity": "low",
@@ -1651,7 +1681,7 @@
       "id": "x402",
       "title": "x402 payments are supported",
       "description": "A site that charges per request asks for payment with HTTP status 402 and x402 payment terms.",
-      "judging": "With GET and never a payment, asks the home page, the scanned pages, /openapi.json and up to 5 GET operations that the document describes as paid and that need no value, only on the site's exact origin, without a body, credentials or following a redirect. HTTP defines GET as safe. As a precaution, not a guarantee, it leaves out one with a query, with a word of buying or changing something in English or several other European languages, or under an API address of the ACP or UCP file. Excluding x402, mpp and agent-checkout stops these requests. It passes on a 402 with x402 terms, or on x402 named for operations that a GET cannot ask. Incomplete terms, a named operation without terms and a 402 without known terms warn. It skips a site that asks for no payment or charges by MPP, or when only operations it did not ask could decide, and never fails.",
+      "judging": "With GET and never a payment, asks the home page, the scanned pages, /openapi.json and up to 5 GET operations that the document describes as paid and that need no value and no sign-in (a security scheme of MPP or x402 is none), only on the site's exact origin, without a body, credentials or following a redirect. HTTP defines GET as safe. As a precaution, not a guarantee, it leaves out one with a query, with a word of buying or changing something in English or several other European languages, or under an API address of the ACP or UCP file. Excluding x402, mpp and agent-checkout stops these requests. It passes on a 402 with x402 terms, or on x402 named for operations that a GET cannot ask. Incomplete terms, a named operation without terms and a 402 without known terms warn. It skips a site that asks for no payment or charges by MPP, or when only operations it did not ask could decide, and never fails.",
       "category": "interfaces",
       "job": "payments",
       "severity": "low",
@@ -1669,7 +1699,7 @@
       "id": "mpp",
       "title": "MPP payment terms are published",
       "description": "A site that charges for API calls states its Machine Payments Protocol terms in its OpenAPI document.",
-      "judging": "Reads /openapi.json, where one paid operation needs an offer with intent, method and amount, and a 402 response; offers short of that warn. With GET and never a payment, it also asks the home page, the scanned pages and up to 5 GET operations that the document describes as paid and that need no value, only on the site's exact origin, without a body, credentials or following a redirect. HTTP defines GET as safe. As a precaution, not a guarantee, it leaves out one with a query, with a word of buying or changing something in English or several other European languages, or under an API address of the ACP or UCP file. Excluding x402, mpp and agent-checkout stops these requests. It fails only a site that asks for payment by MPP and states no terms. It skips one that shows no sign of charging or charges by another protocol only, or when only operations it did not ask could decide.",
+      "judging": "Reads /openapi.json, where one paid operation needs an offer with intent, method and amount, and a 402 response; offers short of that warn. With GET and never a payment, it also asks the home page, the scanned pages and up to 5 GET operations that the document describes as paid and that need no value and no sign-in (a security scheme of MPP or x402 is none), only on the site's exact origin, without a body, credentials or following a redirect. HTTP defines GET as safe. As a precaution, not a guarantee, it leaves out one with a query, with a word of buying or changing something in English or several other European languages, or under an API address of the ACP or UCP file. Excluding x402, mpp and agent-checkout stops these requests. It fails only a site that asks for payment by MPP and states no terms. It skips one that shows no sign of charging or charges by another protocol only, or when only operations it did not ask could decide.",
       "category": "interfaces",
       "job": "payments",
       "severity": "low",
@@ -1813,7 +1843,8 @@
       "judges": "site",
       "references": ["https://schema.org/WebSite", "https://schema.org/Organization"],
       "checks": {
-        "isagentready": ["ia.site-identity-schema"]
+        "isagentready": ["ia.site-identity-schema"],
+        "ahrefs": ["organization schema missing or incomplete"]
       }
     },
     {
@@ -1880,7 +1911,9 @@
       "profiles": ["content", "docs", "ecommerce", "app"],
       "reach": "local",
       "judges": "site",
-      "checks": {}
+      "checks": {
+        "ahrefs": ["inconsistent ai training bot policy"]
+      }
     },
     {
       "id": "content-signals",

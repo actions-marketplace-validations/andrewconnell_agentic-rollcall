@@ -9,6 +9,10 @@ export type ExternalScannerId = Exclude<ScannerId, 'rollcall'>;
 export const DEFAULT_SCANNERS: readonly ExternalScannerId[] = ['isitagentready', 'isagentready', 'afdocs'];
 // every scanner a caller can name, in run order
 export const SCANNER_IDS: readonly ScannerId[] = [...DEFAULT_SCANNERS, 'rollcall'];
+// a source of findings beside the own scanner's, which never change a verdict
+export type AddonId = 'ahrefs';
+export const ADDON_IDS: readonly AddonId[] = ['ahrefs'];
+export type SourceId = ScannerId | AddonId;
 // a kind of site; a rule in `base` is for every kind
 export type Profile = 'content' | 'docs' | 'ecommerce' | 'app';
 export const PROFILE_IDS: readonly Profile[] = ['content', 'docs', 'ecommerce', 'app'];
@@ -72,6 +76,23 @@ export interface Deps {
   // the IP addresses that a connection to the host would use; rejects when it has none
   resolve: (host: string) => Promise<string[]>;
 }
+// one kind of problem that an add-on's source reports; it changes no verdict
+export interface AddonFinding {
+  id: string;              // the add-on's own id, in the form of `addonCheckId`
+  message: string;         // the source's own words, not escaped
+  level: string | null;    // the source's own word for how bad it is
+  count: number;           // at least 1
+  countField: string;      // the source's own name for `count`, as only the source knows what it counts
+}
+// what one add-on gave to a run, in a block that no count reads
+export interface AddonReport {
+  addon: AddonId;
+  available: boolean;
+  reason: string | null;   // null when available
+  asOf: string | null;     // null when unavailable
+  note: string | null;     // why the findings may not be all there is to say; null for no reason
+  findings: Array<AddonFinding & { rule: string | null }>;   // null when no rule maps it
+}
 export interface Adapter {
   id: ScannerId;
   sendsUrlsTo: string | null;     // host named in the run log; null when local
@@ -96,6 +117,8 @@ export type Detail = Partial<Record<ScannerId, DetailBlock[]>>;
 // work that the same person would do in the same place; it turns several
 // rules green
 export interface CatalogJob { id: string; title: string }
+// who a report can name, and where a reader finds them
+export interface Source { id: SourceId; title: string; link: string; kind: 'scanner' | 'addon' }
 export interface CatalogRule {
   id: string; title: string;
   description: string;                 // what the rule requires of a site, whoever judges it
@@ -106,10 +129,11 @@ export interface CatalogRule {
   profiles: Array<'base' | Profile>;
   reach: Reach;
   judges: Scope;                       // what the own check judges; `scope` is how the others answer
-  checks: Partial<Record<ScannerId, string[]>>;   // never `rollcall`, whose check ids are the rule ids
+  checks: Partial<Record<SourceId, string[]>>;    // never `rollcall`, whose check ids are the rule ids
 }
 export interface Catalog {
-  version: number; categories: string[]; jobs: CatalogJob[]; rules: CatalogRule[];
+  version: number; categories: string[]; jobs: CatalogJob[]; sources: Source[];   // each SourceId once
+  rules: CatalogRule[];
 }
 
 export interface Cell {
@@ -167,4 +191,5 @@ export interface Report {
     }>;
   };
   own?: OwnReport;         // present only when the own scanner was named
+  addons?: AddonReport[];  // present only when the config file names an add-on
 }

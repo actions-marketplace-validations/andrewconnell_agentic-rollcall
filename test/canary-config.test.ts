@@ -1,4 +1,4 @@
-// The config file that the weekly canary gives the own scanner: with it, a run
+// The config file that the monthly canary gives the own scanner: with it, a run
 // sends the scanned site no POST, no question and no search, and asks no
 // operation of its API.
 import { readFileSync } from 'node:fs';
@@ -43,7 +43,7 @@ async function requests(exclude: Exclusion[]): Promise<string[]> {
     urls: [SITE],
     afdocsConfig: null,
     own: {
-      site: SITE, profiles: 'all', dns: ['a.test'], exclude, maxPages: 10, local: false,
+      site: SITE, profiles: 'all', dns: ['a.test'], exclude, addons: {}, maxPages: 10, local: false,
       pages: { list: [], sitemap: null },
     },
   }, deps);

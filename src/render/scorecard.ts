@@ -5,15 +5,16 @@ import { pageKey } from '../consolidate.ts';
 import { bySeverity, jobsOf, type OpenJob, type Severity } from '../jobs.ts';
 import { SCANNER_IDS } from '../types.ts';
 import type {
-  Catalog, Cell, Detail, Headline, Report, Row, ScannerId, Status,
+  Catalog, Cell, Detail, Headline, Report, Row, ScannerId, Source, Status,
 } from '../types.ts';
+import { addonLines, addonNotes, capped, findingLists, findingsIntro, type AddonLine, type FindingList, type Writer } from './addons.ts';
 import { detailMarkdown } from './detail.ts';
-import { cell, inline, link, shorten, webUrl } from './markdown.ts';
+import { cell, codeCell, codeSpan, inline, link, shorten, webUrl } from './markdown.ts';
 import {
   columnsOf, excludedRules, extentWords, failedChecks, JUDGING, judgingOf, MIXED_NOTE, notCheckedRules, OWN_NAME, OWN_PLACE, ownMode,
   seeAlso, titleOf, uncheckedWords, unusedExclusionNotes,
 } from './own.ts';
-import { count, SCANNERS } from './words.ts';
+import { count, sourceOf } from './words.ts';
 
 // Exported from here on is what render/html.ts says in the same way. None
 // of it is escaped, unless a comment says so.
@@ -44,11 +45,12 @@ export const SUMMARY_CAP_BYTES = 1_000_000;
 
 type Scanner = Report['scanners'][number];
 type Rules = Catalog['rules'];
+type Named = Pick<Catalog, 'rules' | 'sources'>;
 
 export interface ScorecardOptions {
   detail: Detail;
   failingPagesCap: number;
-  catalog: Pick<Catalog, 'jobs' | 'rules'>;
+  catalog: Pick<Catalog, 'jobs' | 'rules' | 'sources'>;
   fullReport: string;       // where the HTML report is: one line of markdown, already safe
 }
 type BriefOptions = Pick<ScorecardOptions, 'catalog' | 'fullReport'>;
@@ -98,9 +100,9 @@ export function earlierWords({ earlierScan }: Scanner): { lead: string; rest: st
   return { lead: 'Not a new scan:', rest: `the result is from ${at === null ? 'an unknown time' : minute(at)}.` };
 }
 
-function scannerLine(report: Report, scanner: Scanner): string {
+function scannerLine(report: Report, scanner: Scanner, sources: Source[]): string {
   const own = scanner.scanner === 'rollcall';
-  const { name, site } = SCANNERS[scanner.scanner];
+  const { title, link: site } = sourceOf(sources, scanner.scanner);
   if (own && scanner.available) {
     return `- ${link(OWN_NAME, site)}: ${scopeWords(report, scanner)}; ${OWN_PLACE}`;
   }
@@ -111,7 +113,13 @@ function scannerLine(report: Report, scanner: Scanner): string {
     ? `${score} (${scopeWords(report, scanner)})`
     : `unavailable: ${inline(shorten(scanner.reason!))}`;
   const earlier = earlierWords(scanner);
-  return `- ${link(own ? OWN_NAME : name, site)}: ${found}${earlier === null ? '' : `. **${earlier.lead}** ${earlier.rest}`}`;
+  return `- ${link(own ? OWN_NAME : title, site)}: ${found}${earlier === null ? '' : `. **${earlier.lead}** ${earlier.rest}`}`;
+}
+
+const WRITER: Writer = { ours: inline, theirs: codeSpan };
+
+function addonLine({ title, link: site, words }: AddonLine): string {
+  return `- ${link(title, site)}: ${words}`;
 }
 
 // A heading and its lines, or nothing when there are no lines.
@@ -171,26 +179,31 @@ function messageLine(lead: string, { message }: Pick<Cell, 'message'>): string {
   return `  - ${lead}${message === '' ? '' : `: ${inline(shorten(message))}`}`;
 }
 
+// what the add-ons say about the rule, below what the scanners said
+function noteLines(report: Report, { ruleId }: Row, sources: Source[]): string[] {
+  return addonNotes(report, ruleId, sources, WRITER).map((note) => `  - ${note}`);
+}
+
 // The scanners' pages for the check, and the references of a rule that
 // fails: web addresses only, once each. `href` is a safe link destination
 // in markdown.
 export function linksOf(
-  row: Row, cells: Array<[ScannerId, Cell]>,
+  row: Row, cells: Array<[ScannerId, Cell]>, sources: Source[],
 ): Array<{ label: string; href: string }> {
-  const sources: Array<[string, string]> = [
-    ...cells.map(([id, found]): [string, string] => [SCANNERS[id].name, found.link ?? '']),
+  const named: Array<[string, string]> = [
+    ...cells.map(([id, found]): [string, string] => [sourceOf(sources, id).title, found.link ?? '']),
     ...(row.verdict === 'fail' ? row.references : []).map((url): [string, string] => ['reference', url]),
   ];
   const links = new Map<string, string>(); // destination -> label
-  for (const [label, url] of sources) {
+  for (const [label, url] of named) {
     const href = webUrl(url);
     if (href !== null && !links.has(href)) links.set(href, label);
   }
   return [...links].map(([href, label]) => ({ label, href }));
 }
 
-function linkLines(row: Row, cells: Array<[ScannerId, Cell]>): string[] {
-  const links = linksOf(row, cells).map(({ label, href }) => link(label, href));
+function linkLines(row: Row, cells: Array<[ScannerId, Cell]>, sources: Source[]): string[] {
+  const links = linksOf(row, cells, sources).map(({ label, href }) => link(label, href));
   return links.length === 0 ? [] : [`  - Links: ${links.join(', ')}`];
 }
 
@@ -224,56 +237,59 @@ function pinLines(report: Report, row: Row): string[] {
 
 // One rule that fails or warns. Its title and description say what holds
 // when the site passes, so each gets a word that says it does not yet.
-function problemItem(report: Report, row: Row, verdict: 'fail' | 'warn', rules: Rules): string[] {
+function problemItem(report: Report, row: Row, verdict: 'fail' | 'warn', catalog: Named): string[] {
+  const { rules, sources } = catalog;
   const { word, pages } = PROBLEMS[verdict];
   const cells = cellsOf(row).filter(([, found]) => found.status === verdict);
   const goal = rules.find((rule) => rule.id === row.ruleId)?.description;
   const judging = judgingOf(row, rules);
-  const also = seeAlso(report, row, rules);
+  const also = seeAlso(report, row, catalog);
   return [
     `- ${DOTS[verdict]} **${word}: ${inline(row.title)}**${severityWords(row)}`,
     ...(goal === undefined ? [] : [`  - Goal: ${inline(goal)}`]),
     ...(judging === null ? [] : [`  - ${JUDGING}: ${inline(judging)}`]),
     ...cells.map(([id, found]) => messageLine(`${id}${pages(found)}`, found)),
+    ...noteLines(report, row, sources),
     ...(also === null ? [] : [`  - ${inline(also)}`]),
     ...pinLines(report, row),
-    ...linkLines(row, cells),
+    ...linkLines(row, cells, sources),
   ];
 }
 
 // The failing rules under their jobs, in the order of the jobs table.
-function failures(report: Report, open: OpenJob[], rules: Rules): string[] {
+function failures(report: Report, open: OpenJob[], catalog: Named): string[] {
   const lines = open.flatMap(({ title, rows }) => block(
-    `#### ${inline(title)}`, rows.flatMap((row) => problemItem(report, row, 'fail', rules)),
+    `#### ${inline(title)}`, rows.flatMap((row) => problemItem(report, row, 'fail', catalog)),
   ));
   return collapsed('Failing rules', open.flatMap(({ rows }) => rows).length, lines);
 }
 
 // The rules that warn and are not accepted, the most severe first.
-function warnings(report: Report, rules: Rules): string[] {
+function warnings(report: Report, catalog: Named): string[] {
   const rows = bySeverity(
     report.rows.filter((row) => row.verdict === 'warn' && row.accepted === undefined),
   );
   return collapsed(
-    'Warnings', rows.length, rows.flatMap((row) => problemItem(report, row, 'warn', rules)),
+    'Warnings', rows.length, rows.flatMap((row) => problemItem(report, row, 'warn', catalog)),
   );
 }
 
 // What each scanner that fails or warns on an accepted rule says today:
 // every message, because a new cause must show also when it has no pin.
-function acceptedScanners(row: Row): string[] {
+function acceptedScanners(report: Report, row: Row, sources: Source[]): string[] {
   const cells = cellsOf(row).filter(
     (found): found is [ScannerId, Cell & { status: keyof typeof PROBLEMS }] =>
       isProblem(found[1].status),
   );
   return [
     ...cells.flatMap(([id, found]) => {
-      const lead = `${SCANNERS[id].name} ${DOTS[found.status]}${PROBLEMS[found.status].pages(found)}`;
+      const lead = `${inline(sourceOf(sources, id).title)} ${DOTS[found.status]}${PROBLEMS[found.status].pages(found)}`;
       const messages = row.accepted?.messages?.[id] ?? [found.message];
       if (messages.length === 1) return [messageLine(lead, { message: messages[0]! })];
       return [`  - ${lead}:`, ...messages.map((message) => `    - ${quoted(message)}`)];
     }),
-    ...linkLines(row, cells),
+    ...noteLines(report, row, sources),
+    ...linkLines(row, cells, sources),
   ];
 }
 
@@ -295,12 +311,12 @@ export function unusedEntries(
 
 // The accepted rules, each with its owner's reason; `short` leaves out
 // what the scanners say.
-function acceptedLines(report: Report, rules: Rules, { short }: { short: boolean }): string[] {
+function acceptedLines(report: Report, { rules, sources }: Named, { short }: { short: boolean }): string[] {
   const entries = bySeverity(report.rows.filter((row) => row.accepted !== undefined))
     .flatMap((row) => [
       `- ☑️ **${inline(row.title)}**${severityWords(row)}`,
       `  - Reason: ${quoted(row.accepted!.reason)}`,
-      ...(short ? [] : acceptedScanners(row)),
+      ...(short ? [] : acceptedScanners(report, row, sources)),
     ]);
   return withUnused(entries, unusedEntries(report, rules).map(({ title, note }) => `${inline(title)} ${note}`));
 }
@@ -334,6 +350,22 @@ function notRun(report: Report, rules: Rules): string[] {
     ...collapsed('Not checked', own.notChecked.length, groups),
     ...collapsed('Could not be checked', failed.length, failed),
   ];
+}
+
+// The findings of the add-ons that a rule maps, or those that none does.
+function findings(lists: FindingList[], kind: 'mapped' | 'unmapped'): string[] {
+  return lists.flatMap((list) => {
+    const mapped = kind === 'mapped';
+    const { shown, rest } = capped(list[kind]);
+    const heads = [...(mapped ? ['Rule'] : []), 'Finding', 'Level', codeCell(list.countField), ...(mapped ? ['This scan'] : [])];
+    const lines = shown.map(({ rule, message, level, count: total, result, said }) => [
+      ...(mapped ? [cell(rule)] : []), codeCell(message), level === null ? '' : codeCell(level), total, ...(mapped ? [`${cell(result)}${said === null ? '' : `: ${codeCell(said)}`}`] : []),
+    ]);
+    return collapsed(`${mapped ? 'Findings' : 'Unmapped findings'} of ${inline(list.title)}`, list[kind].length, shown.length === 0 ? [] : [
+      findingsIntro(list, kind, WRITER), ...(rest === null ? [] : ['', rest]), '',
+      `| ${heads.join(' | ')} |`, `|${' --- |'.repeat(heads.length)}`, ...lines.map((cells) => `| ${cells.join(' | ')} |`),
+    ]);
+  });
 }
 
 function disagreements(all: Row[]): string[] {
@@ -479,38 +511,46 @@ export function renderBrief(report: Report, { catalog, fullReport }: BriefOption
     ...(report.own === undefined ? [] : extentWords(report.own).flatMap((words) => [inline(shorten(words)), ''])),
     fullReport,
     '',
-    ...report.scanners.map((scanner) => scannerLine(report, scanner)),
+    ...report.scanners.map((scanner) => scannerLine(report, scanner, catalog.sources)),
+    ...addonLines(report, catalog.sources, WRITER).map(addonLine),
     '',
     ...block('### Fix first', jobsTable(open)),
   ];
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
-export function renderScorecard(report: Report, options: ScorecardOptions): string {
+// The sections below the brief. It ends in no line break.
+function belowBrief(report: Report, options: ScorecardOptions): string {
   const { rows, unmapped } = report;
   const { detail, failingPagesCap, catalog } = options;
   const bad = [...rows, ...unmapped].flatMap(badPages);
+  const lists = findingLists(report, catalog);
   const pages = new Set(bad.map(({ url }) => pageKey(url)));
-  const lines = [
-    renderBrief(report, options),
-    ...failures(report, jobsOf(report, catalog.jobs), catalog.rules),
-    ...warnings(report, catalog.rules),
+  return [
+    ...failures(report, jobsOf(report, catalog.jobs), catalog),
+    ...warnings(report, catalog),
     ...collapsed(
       'Accepted', rows.filter((row) => row.accepted !== undefined).length,
-      acceptedLines(report, catalog.rules, { short: false }),
+      acceptedLines(report, catalog, { short: false }),
     ),
     ...disagreements(rows),
     ...notRun(report, catalog.rules),
+    ...findings(lists, 'mapped'),
     ...collapsed('All rules', rows.length, rows.length === 0 ? [] : [legend(report, '(n/m pages)'), '', ...table(report, rows)]),
     ...collapsed('Unmapped checks', unmapped.length, table(report, unmapped)),
+    ...findings(lists, 'unmapped'),
     ...collapsed(pagesTitle(bad), pages.size, pageLists(report, '####', failingPagesCap)),
     ...details(report, detail),
-  ];
-  return `${lines.join('\n').trimEnd()}\n`;
+  ].join('\n').trimEnd();
+}
+
+export function renderScorecard(report: Report, options: ScorecardOptions): string {
+  return `${`${renderBrief(report, options)}\n${belowBrief(report, options)}`.trimEnd()}\n`;
 }
 
 /**
- * The scorecard for a job summary: whole when it fits, else its top, the
+ * The scorecard for a job summary: whole when it fits, else without the
+ * findings of add-ons, which push nothing else out, else its top, the
  * accepted rules in short and where the whole one is, `path`.
  */
 export function renderSummary(
@@ -518,11 +558,18 @@ export function renderSummary(
 ): string {
   const scorecard = renderScorecard(report, options);
   if (Buffer.byteLength(scorecard) <= SUMMARY_CAP_BYTES) return scorecard;
+  const place = `The full scorecard is in the output file ${inline(options.path)}.\n`;
+  if (report.addons?.some(({ findings: found }) => found.length > 0)) {
+    const { addons: _addons, ...without } = report;
+    const rest = `${renderBrief(report, options)}\n${belowBrief(without, options)}\n\n`
+      + `The findings of the add-ons are left out, because this scorecard is too long for a job summary with them. ${place}`;
+    if (Buffer.byteLength(rest) <= SUMMARY_CAP_BYTES) return rest;
+  }
   return [
     renderBrief(report, options),
-    ...block('### Accepted', acceptedLines(report, options.catalog.rules, { short: true })),
+    ...block('### Accepted', acceptedLines(report, options.catalog, { short: true })),
     'This scorecard is shortened, because the full one is too long for a job summary. '
-      + `The full scorecard is in the output file ${inline(options.path)}.\n`,
+      + place,
   ].join('\n');
 }
 

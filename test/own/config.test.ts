@@ -26,6 +26,9 @@ exclude:
   - rule: ${second}
     reason: Also on purpose.
 max-pages: 500
+addons:
+  ahrefs:
+    project: 1234567
 `)).toEqual({
       site: 'https://a.test/',
       profiles: ['content', 'ecommerce'],
@@ -41,13 +44,18 @@ max-pages: 500
       },
       exclude: [{ rule: first, reason: 'On purpose.' }, { rule: second, reason: 'Also on purpose.' }],
       maxPages: 500,
+      addons: { ahrefs: { project: 1234567 } },
     });
   });
 
   it('leaves every key that is not given empty', () => {
     expect(read('{}')).toEqual({
-      site: null, profiles: null, dns: null, pages: null, exclude: [], maxPages: null,
+      site: null, profiles: null, dns: null, pages: null, exclude: [], addons: {}, maxPages: null,
     });
+  });
+
+  it('names no add-on with an empty mapping', () => {
+    expect(read('addons: {}').addons).toEqual({});
   });
 
   it.each(['https://cdn.test/s.xml', 'http://a.test/s.xml'])('takes a sitemap on another origin: %s', (url) => {
@@ -75,6 +83,18 @@ max-pages: 500
     ['is not a mapping', '- a', ' is not a mapping'],
     ['is empty', '', ' is not a mapping'],
     ['has an unknown key', 'sites: x', ": unknown key 'sites'"],
+    ...['key', 'token', 'api_key', 'apikey', 'secret', 'password', 'api-key', 'apiKey', 'API_KEY'].map((name): [string, string, string] => [
+      `has the secret ${name} at the top`, `${SITE}${name}: Zq7Lw2Vb9Rt4Xc6Np8Ys`,
+      `: '${name}' is not a key of this file; a secret goes in the environment`,
+    ]),
+    ['has an add-on at the top', 'ahrefs: { project: 1234567 }', ": 'ahrefs' belongs under 'addons'"],
+    ["has an add-on's option at the top", 'addons:\nproject: 1234567', ": 'project' belongs under 'addons.ahrefs'"],
+    ...['sk-live-abcdef123456: 1', 'thing: sk-live-abcdef123456', 'thing: ahkZqLwVbRtXcNpYsMdKfGhJ'].map((line): [string, string, string] => [
+      `has at the top the line ${line}`, `${SITE}dns: [a.test]\n${line}`,
+      ': member 3 is not known; the known ones are: site, profiles, dns, pages, exclude, max-pages, addons',
+    ]),
+    ['has an unknown key with an ordinary value', 'site-url: https://example.com/2026/a-page', ": unknown key 'site-url'"],
+    ['has an unknown key of several words', 'maximum-pages-of-a-run: 5', ": unknown key 'maximum-pages-of-a-run'"],
     ['has a site that is not text', 'site: 1', ": 'site' must be an http or https origin, such as https://example.com"],
     ['has a site that is no URL', 'site: a.test', ": 'site' must be an http or https origin, such as https://example.com"],
     ['has a site of another scheme', 'site: ftp://a.test', ": 'site' must be an http or https origin, such as https://example.com"],
@@ -87,6 +107,8 @@ max-pages: 500
     ['has an empty list of profiles', 'profiles: []', ": 'profiles' must be a list of profiles"],
     ['has a profile that is not text', 'profiles: [1]', ": 'profiles' must be a list of profiles"],
     ['has an unknown profile', 'profiles: [shop]', ": unknown profile 'shop', use content, docs, ecommerce, app, all"],
+    ['has a profile that looks like a secret', 'profiles: [docs, sk-live-abcdef123456]', ": 'profiles' entry 2: unknown profile, use content, docs, ecommerce, app, all"],
+    ['excludes a rule that looks like a secret', `exclude: [{ rule: ${first}, reason: x }, { rule: Zq7Lw2Vb9Rt4Xc6Np8Ys, reason: x }]`, ": 'exclude' entry 2: unknown rule"],
     ['has an unknown profile that is not plain', 'profiles: ["a b"]', ': unknown profile, use content, docs, ecommerce, app, all'],
     ['has dns that is not a list', 'dns: a.test', ": 'dns' must be a list of host names"],
     ['has an empty dns list', 'dns: []', ": 'dns' must be a list of host names"],
@@ -107,6 +129,15 @@ max-pages: 500
     ['has a list entry with credentials', `${SITE}pages: { list: ["https://u:p@a.test/"] }`, ": entry 1 of 'pages.list' carries credentials, which a scan would publish; remove them"],
     ['has a sitemap that is not a mapping', `${SITE}pages: { sitemap: /s.xml }`, ": 'pages.sitemap' must be a mapping"],
     ['has an unknown key under sitemap', `${SITE}pages: { sitemap: { url: /s, filter: x } }`, ": 'pages.sitemap': unknown key 'filter'"],
+    ...[
+      ['pages', 'pages: { list: [/], sk-live-abcdef123456: 1 }', "'pages'", 2, 'list, sitemap'],
+      ['pages.sitemap', 'pages: { sitemap: { ahkZqLwVbRtXcNpYsMdKfGhJ: /s } }', "'pages.sitemap'", 1, 'url, include, exclude, sample'],
+      ['an exclusion', `exclude: [{ rule: ${first}, reason: x, sk-live-abcdef123456: }]`, "'exclude' entry 1", 3, 'rule, reason'],
+    ].map(([section, line, where, at, known]): [string, string, string] => [
+      `has a name that looks like a secret under ${section}`, `${SITE}${line}`,
+      `: ${where}: member ${at} is not known; the known ones are: ${known}`,
+    ]),
+    ['has an unknown key of several words under pages', `${SITE}pages: { list-of-all-the-pages: [] }`, ": 'pages': unknown key 'list-of-all-the-pages'"],
     ['has a sitemap without a url', `${SITE}pages: { sitemap: {} }`, ": 'pages.sitemap.url' must be a URL or a path"],
     ['has a sitemap url of another scheme', `${SITE}pages: { sitemap: { url: "ftp://b.test/s" } }`, ": 'pages.sitemap.url' must be an http or https URL or a path"],
     ['has a sitemap url that is no URL', `${SITE}pages: { sitemap: { url: "http://[" } }`, ": 'pages.sitemap.url' must be an http or https URL or a path"],
@@ -125,6 +156,20 @@ max-pages: 500
     ['excludes an unknown rule', 'exclude: [{ rule: no-such-rule, reason: x }]', ": 'exclude' entry 1: unknown rule 'no-such-rule'"],
     ['excludes a rule twice', `exclude: [{ rule: ${first}, reason: a }, { rule: ${first}, reason: b }]`, `: 'exclude' entry 2: rule '${first}' is listed twice`],
     ['has an empty reason', `exclude: [{ rule: ${first}, reason: "  " }]`, `: 'exclude' entry 1 (${first}): 'reason' must be text that is not empty`],
+    ['has addons that are a list', 'addons: [ahrefs]', ": 'addons' must be a mapping"],
+    ['has addons without a value', 'addons:', ": 'addons' must be a mapping"],
+    ['has a key in place of the addons', 'addons: test-key-0000', ": 'addons' must be a mapping"],
+    ['has an unknown add-on', 'addons: { semrush: { project: 1 } }', ": 'addons' has a member that is not known; the known ones are: ahrefs"],
+    ['has an unknown add-on that is not plain', 'addons: { "a b": {} }', ": 'addons' has a member that is not known; the known ones are: ahrefs"],
+    ['has an add-on named as a member of every object', 'addons: { constructor: {} }', ": 'addons' has a member that is not known; the known ones are: ahrefs"],
+    ['has a secret as the name of an add-on', 'addons: { test-key-0000: }', ": 'addons' has a member that is not known; the known ones are: ahrefs"],
+    ['has ahrefs without a value', 'addons: { ahrefs: }', ": 'addons.ahrefs' must be a mapping"],
+    ['has a key in place of the options', 'addons: { ahrefs: test-key-0000 }', ": 'addons.ahrefs' must be a mapping"],
+    ['has a project that is text', 'addons: { ahrefs: { project: test-key-0000 } }', ": 'addons.ahrefs.project' must be a positive integer"],
+    ...['key', 'api-key', 'apiKey', 'token', 'secret', 'AHREFS_API_KEY', 'test-key-0000'].map((name): [string, string, string] => [
+      `has the secret ${name} under an add-on`, `addons: { ahrefs: { project: 1234567, ${name}: test-key-0000 } }`,
+      `: 'addons.ahrefs' has a member that is not known; the known ones are: project`,
+    ]),
   ])('throws when the file %s', (_name, content, expected) => {
     expect(() => read(content)).toThrow(new Error(`config: r.yml${expected}`));
   });
