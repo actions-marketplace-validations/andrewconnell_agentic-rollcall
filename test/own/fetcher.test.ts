@@ -70,6 +70,12 @@ describe('createFetcher', () => {
     expect((await fetcher.get(URL_A)).body).toBe('héllo');
   });
 
+  it('counts the bytes of the body, not its characters', async () => {
+    const { fetcher } = stub((url) => new Response(url === URL_A ? 'é' : null));
+    expect((await fetcher.get(URL_A)).bytes).toBe(2);
+    expect((await fetcher.get('https://a.test/b')).bytes).toBe(0);
+  });
+
   it('asks once for one URL and variant', async () => {
     const { fetcher, asked } = stub();
     const [first, second] = await Promise.all([fetcher.get(URL_A), fetcher.get(URL_A, {})]);
@@ -87,6 +93,21 @@ describe('createFetcher', () => {
     expect(asked).toHaveLength(4);
     expect(asked[1]!.headers.get('accept')).toBe('text/markdown');
     expect(asked[0]!.headers.has('accept')).toBe(false);
+  });
+
+  it('repeats a request for each number of `again`, and sends the same one', async () => {
+    const { fetcher, asked } = stub();
+    const plain = await fetcher.get(URL_A);
+    const first = await fetcher.get(URL_A, { again: 1 });
+    expect(first).not.toBe(plain);
+    await fetcher.get(URL_A, { again: 2 });
+    expect(asked).toHaveLength(3);
+    expect(await fetcher.get(URL_A, { again: 1 })).toBe(first);
+    expect(await fetcher.get(URL_A)).toBe(plain);
+    expect(asked).toHaveLength(3);
+    for (const { url, headers } of asked) {
+      expect([url, [...headers]]).toEqual([URL_A, [...asked[0]!.headers]]);
+    }
   });
 
   it('names itself unless the variant names another agent', async () => {
@@ -161,7 +182,7 @@ describe('createFetcher', () => {
     const { fetcher } = stub(() => streamed([new Uint8Array(5 * MB).fill(97)]).response);
     const fetched = await fetcher.get(URL_A);
     expect(fetched.body).toHaveLength(5 * MB);
-    expect(fetched.truncated).toBe(false);
+    expect(fetched).toMatchObject({ bytes: 5 * MB, truncated: false });
   });
 
   it('cuts a larger body and stops the download', async () => {
@@ -171,7 +192,71 @@ describe('createFetcher', () => {
     const fetched = await fetcher.get(URL_A);
     expect(fetched.body).toHaveLength(5 * MB);
     expect(fetched.truncated).toBe(true);
+    expect(fetched.bytes).toBeGreaterThan(5 * MB);
     expect(state.cancelled).toBe(true);
+  });
+
+  it('reads no body for `body: false`, and cancels the stream', async () => {
+    const { response, state } = streamed([new Uint8Array(10)], false);
+    const { fetcher } = stub((url) => (url === URL_A ? redirect('/b') : response));
+    const fetched = await fetcher.get(URL_A, { body: false });
+    expect(fetched).toMatchObject({
+      url: URL_A, finalUrl: 'https://a.test/b', status: 200, body: '', bytes: 0, truncated: false,
+      redirects: [{ from: URL_A, to: 'https://a.test/b', status: 301 }],
+    });
+    expect(state.cancelled).toBe(true);
+  });
+
+  it('takes an answer without a body for `body: false`', async () => {
+    const { fetcher } = stub(() => new Response(null, { status: 404, headers: { 'x-a': 'b' } }));
+    const fetched = await fetcher.get(URL_A, { body: false });
+    expect(fetched).toMatchObject({ status: 404, body: '', truncated: false });
+    expect(fetched.headers.get('x-a')).toBe('b');
+  });
+
+  it('keeps a request without its body apart from the whole one', async () => {
+    const { fetcher, asked } = stub();
+    expect((await fetcher.get(URL_A, { body: false })).body).toBe('');
+    expect((await fetcher.get(URL_A)).body).toBe('ok');
+    await fetcher.get(URL_A, { body: false });
+    expect(asked).toHaveLength(2);
+  });
+
+  describe("with `body: 'markdown'`", () => {
+    const page = (size: number) => new TextEncoder().encode(`<!doctype html>${'é'.repeat(size / 2)}`);
+
+    it('keeps only the start of an HTML page, and stops the download', async () => {
+      const { response, state } = streamed([page(50 * 1024), page(50 * 1024)], false);
+      const { fetcher, asked } = stub(() => response);
+      const fetched = await fetcher.get(URL_A, { body: 'markdown' });
+      expect(fetched.body).toMatch(/^<!doctype html>é+/);
+      expect(Buffer.byteLength(fetched.body)).toBeLessThanOrEqual(64 * 1024 + 2);
+      expect(fetched).toMatchObject({ status: 200, truncated: false });
+      expect(state.cancelled).toBe(true);
+      expect(asked[0]!.headers.has('accept')).toBe(false);
+    });
+
+    it('goes by the label for a page that starts with another tag', async () => {
+      const chunk = new TextEncoder().encode(`<div>${'a'.repeat(100 * 1024)}`);
+      const answer = (type: string) => () => new Response(chunk, { headers: { 'content-type': type } });
+      expect((await stub(answer('text/html')).fetcher.get(URL_A, { body: 'markdown' })).body).toHaveLength(64 * 1024);
+      expect((await stub(answer('text/plain')).fetcher.get(URL_A, { body: 'markdown' })).body).toHaveLength(chunk.length);
+    });
+
+    it('keeps the whole of a short page and of any other file, up to 5 MB', async () => {
+      const text = new Uint8Array(6 * MB).fill(97);
+      const { fetcher } = stub((url) => (url === URL_A ? new Response(page(100)) : streamed([text]).response));
+      expect((await fetcher.get(URL_A, { body: 'markdown' })).body).toBe(new TextDecoder().decode(page(100)));
+      expect(await fetcher.get(`${URL_A}b`, { body: 'markdown' })).toMatchObject({ truncated: true });
+    });
+
+    it('is kept apart from the whole answer', async () => {
+      const { fetcher, asked } = stub(() => new Response(page(MB)));
+      const part = await fetcher.get(URL_A, { body: 'markdown' });
+      expect((await fetcher.get(URL_A)).body.length).toBeGreaterThan(part.body.length);
+      expect(await fetcher.get(URL_A, { body: 'markdown' })).toBe(part);
+      expect(asked).toHaveLength(2);
+    });
   });
 
   it('cancels the timer when done, answered or not', async () => {

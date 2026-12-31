@@ -1,30 +1,67 @@
 // The checks of the own scanner, each under the id of its catalog rule.
 import type { Check } from '../own/check.ts';
+import { aiCrawlerRules } from './ai-crawler-rules.ts';
+import { agentSearch } from './agent-search.ts';
 import { aiCrawlersAllowed } from './ai-crawlers-allowed.ts';
+import { aiTxt } from './ai-txt.ts';
+import { authorAttribution } from './author-attribution.ts';
+import { ariaHiddenUse } from './aria-hidden-use.ts';
 import { botHttpAccess } from './bot-http-access.ts';
+import { cacheHeaders } from './cache-headers.ts';
+import { contentDates } from './content-dates.ts';
 import { contentSecurityPolicy } from './content-security-policy.ts';
+import { contentSignals } from './content-signals.ts';
+import { contentStartsEarly } from './content-starts-early.ts';
+import { contentUsage } from './content-usage.ts';
 import { documentTitle } from './document-title.ts';
+import { faqStructuredData } from './faq-structured-data.ts';
 import { frameProtection } from './frame-protection.ts';
 import { headingOrder } from './heading-order.ts';
 import { hsts } from './hsts.ts';
+import { htmlDownloadSize } from './html-download-size.ts';
+import { htmlTextSize } from './html-text-size.ts';
 import { https } from './https.ts';
 import { imageAltText } from './image-alt-text.ts';
 import { indexingAllowed } from './indexing-allowed.ts';
 import { linkText } from './link-text.ts';
+import { llmsTxtLinksResolve } from './llms-txt-links-resolve.ts';
+import { llmsTxtSize } from './llms-txt-size.ts';
 import { llmsTxtStructure } from './llms-txt-structure.ts';
 import { llmsTxt } from './llms-txt.ts';
+import { loginWallAlternative } from './login-wall-alternative.ts';
+import { markdownNegotiation } from './markdown-negotiation.ts';
+import { markdownUrlsCheck } from './markdown-urls.ts';
 import { missingPagesReturn404 } from './missing-pages-return-404.ts';
+import { nlwebAsk } from './nlweb-ask.ts';
+import { noBotInterference } from './no-bot-interference.ts';
+import { noLoginWall } from './no-login-wall.ts';
 import { nosniff } from './nosniff.ts';
 import { pageLanguage } from './page-language.ts';
+import { redirectsAreSimple } from './redirects-are-simple.ts';
 import { referrerPolicy } from './referrer-policy.ts';
 import { robotsTxt } from './robots-txt.ts';
 import { semanticLandmarks } from './semantic-landmarks.ts';
 import { serverRenderedContent } from './server-rendered-content.ts';
+import { sharedTrainingToken } from './shared-training-token.ts';
+import { siteIdentity } from './site-identity.ts';
 import { sitemap } from './sitemap.ts';
+import { structuredDataLinked } from './structured-data-linked.ts';
+import { structuredDataPageType } from './structured-data-page-type.ts';
+import { structuredDataValid } from './structured-data-valid.ts';
+import { tdmrep } from './tdmrep.ts';
+import { trainingCrawlerPolicy } from './training-crawler-policy.ts';
+import { trustPages } from './trust-pages.ts';
+import { webBotAuth } from './web-bot-auth.ts';
 
 export const CHECKS: ReadonlyMap<string, Check> = new Map([
-  robotsTxt, sitemap, llmsTxt, llmsTxtStructure, aiCrawlersAllowed, botHttpAccess, missingPagesReturn404,
+  robotsTxt, sitemap, llmsTxt, llmsTxtStructure, llmsTxtLinksResolve, llmsTxtSize, aiCrawlersAllowed, botHttpAccess, missingPagesReturn404,
+  aiCrawlerRules, trainingCrawlerPolicy, sharedTrainingToken, contentSignals, contentUsage,
+  tdmrep, aiTxt, webBotAuth, agentSearch, nlwebAsk,
   https, hsts, contentSecurityPolicy, nosniff, frameProtection, referrerPolicy,
   indexingAllowed, serverRenderedContent, documentTitle, headingOrder, semanticLandmarks,
-  pageLanguage, imageAltText, linkText,
+  pageLanguage, imageAltText, linkText, markdownNegotiation, markdownUrlsCheck,
+  structuredDataValid, structuredDataPageType, structuredDataLinked, faqStructuredData, siteIdentity,
+  contentDates, authorAttribution, trustPages,
+  noLoginWall, loginWallAlternative, noBotInterference, redirectsAreSimple, cacheHeaders,
+  htmlTextSize, htmlDownloadSize, contentStartsEarly, ariaHiddenUse,
 ].map((check) => [check.rule, check]));

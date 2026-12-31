@@ -63,9 +63,9 @@ A complete workflow that scans weekly and keeps the report: [`examples/weekly-sc
 | `isitagentready` | Each URL in `urls` goes to `isitagentready.com` |
 | `isagentready` | The first URL goes to `isagentready.com`, which scans that site |
 | `afdocs` | No URL is sent to a scanning service. It runs where the action or CLI runs and fetches the pages itself. |
-| `rollcall` | No URL is sent to a scanning service. It runs where the action or CLI runs. It requests the pages and files of your site, and each sitemap that your config file, `robots.txt` or a sitemap index names, also on another host. It follows redirects. |
+| `rollcall` | No URL is sent to a scanning service. It runs where the action or CLI runs. It requests the pages and files of your site, and each sitemap that your config file, `robots.txt` or a sitemap index names, also on another host. It asks some of the links in your `llms.txt`, also on other hosts. It follows redirects. |
 
-To keep a scan local, set `scanners: afdocs` or `scanners: rollcall`. The run log names each scanning service that receives a URL, and what it is sent. For `rollcall`, it names the site only, not the other hosts that a sitemap, a sitemap index, `robots.txt` or a redirect names.
+To keep a scan local, set `scanners: afdocs` or `scanners: rollcall`. The run log names each scanning service that receives a URL, and what it is sent. For `rollcall`, it names the site only, not the other hosts that a sitemap, a sitemap index, `robots.txt`, `llms.txt` or a redirect names.
 
 ## Inputs
 
@@ -123,9 +123,9 @@ Tags are optional. With them, the scorecard also shows afdocs' score for each ta
 ## Own mode (preview)
 
 > [!IMPORTANT]
-> Own mode is a preview. It does not check every rule of the catalog yet. The report lists each rule that has no check under **Not checked**. A report without failures therefore does not mean that the site passes every rule.
+> Own mode is a preview. It does not check every rule of the catalog yet. Each rule of the [`content` profile](#profiles) has a check, and rules of the other profiles do not all have one. The report lists each rule that has no check under **Not checked**. A report without failures therefore does not mean that the site passes every rule.
 
-With `scanners: rollcall`, Rollcall judges the site itself and needs no hosted scanner. Each verdict comes from one check for one rule. The rules are in [`catalog/rules.json`](catalog/rules.json), and the checks are in [`src/rules/`](src/rules/), each in a file with the id of its rule. Those two places are the source of truth for what a check requires.
+With `scanners: rollcall`, Rollcall judges the site itself and needs no hosted scanner. Each verdict comes from one check for one rule. The rules are in [`catalog/rules.json`](catalog/rules.json), and the checks are in [`src/rules/`](src/rules/), each in a file with the id of its rule. Those two places are the source of truth for what a check requires. This README lists no thresholds of checks. For those, read the `judging` field of the rule and its check. A report shows that text under the goal of a rule that fails or warns, as "How Rollcall judges it".
 
 Own mode replaces the other three scanners in a run:
 
@@ -246,6 +246,16 @@ These pages are not judged:
 | Is larger than 5 MB | `error` |
 | Cannot be fetched | `error` |
 
+A few checks judge the answer of such a page all the same, because it is what their rule is about. None of them judges an answer with status `429` or with a status of `500` or above.
+
+| Check | Also judges |
+| --- | --- |
+| `no-login-wall` | A `401`, a `403` and a redirect to another origin |
+| `redirects-are-simple` | A redirect to another origin |
+| `html-download-size` | A page of the site that is larger than 5 MB |
+
+The rules about dates and authors judge only an editorial page, which is a page that is clearly one article. Its structured data has one article as the main entity, or its metadata marks an article and its one `<article>` element has a date or a byline. The home page and a list of articles are not editorial pages. A page that only its metadata marks as an article can give a warning, but never fails. The `judging` field of these rules in [`catalog/rules.json`](catalog/rules.json) says more.
+
 Another scheme or host is another origin: `http://example.com`, `https://example.com` and `https://www.example.com` are three. Give the address that your site redirects to.
 
 When no page could be judged, the run log and the reports say so, with the reason for the first page.
@@ -258,10 +268,28 @@ When no page could be judged, the run log and the reports say so, with the reaso
 | Pause between requests to one host | 100 ms |
 | Time for one request, with its redirects | 20 seconds |
 | Redirects for one request | 10 |
-| Size of one response | 5 MB. The rest is not read. |
+| Size of one response | 5 MB. The rest is not read. Of a web page in place of a markdown version, only the first 64 KB are kept. |
 | Time for the whole scan | 30 minutes, then the scanner is unavailable |
 
-Each URL is fetched once for each way of asking, and all checks share the response. The `User-Agent` is `agentic-rollcall/<version>` with the address of the project site. One check, `bot-http-access`, asks for the home page as `GPTBot` to see whether the site turns AI crawlers away. That request comes from your machine and not from an address of the crawler, so the check fails a site that admits only the verified crawler. The scanner does not obey `robots.txt`, because you scan your own site and some checks judge that file.
+Each URL is fetched once for each way of asking, and all checks share the response. The one exception is `no-bot-interference`, which repeats requests on purpose. The `User-Agent` is `agentic-rollcall/<version>` with the address of the project site. The scanner does not obey `robots.txt`, because you scan your own site and some checks judge that file.
+
+A check can ask for more than the pages of the run, such as a well-known file or the markdown version of a page. With the `content`, `docs` or `all` profile, a run makes up to 5 requests for each page beyond the page itself, all of them for its markdown version:
+
+- 1 request for the address of the page, with an `Accept: text/markdown` header.
+- 2 or 3 requests for addresses derived from the address of the page, such as `/about.md`. They stop at the first one that is markdown.
+- 1 request for the markdown address that the page links to, when no derived address is markdown and the link is on the site.
+
+A run of 200 pages can therefore make up to 1,200 requests for its pages. A redirect adds a request. The other requests are for the whole site, and their number does not grow with the pages beyond the limits below. Up to 10 pages behind a login get the first two kinds of request in every profile. These requests need your attention:
+
+| Check | What it requests |
+| --- | --- |
+| `bot-http-access` | The home page as `GPTBot`, to see whether the site turns AI crawlers away. The request comes from your machine and not from an address of the crawler, so the check fails a site that admits only the verified crawler. |
+| `llms-txt-links-resolve` | The links in `llms.txt`, also those to other hosts, up to the numbers in the rule's `judging` field. It reads only the status, not the body. A link is broken only when it answers `404` or `410`, so a host that refuses an automated client or limits its requests does not break a link. |
+| `markdown-negotiation`, `markdown-urls`, `login-wall-alternative` | The markdown version of a page, by an `Accept: text/markdown` header, at an address derived from the address of the page, or at an address that the page links to on the site |
+| `trust-pages` | A few pages of the site that the home page links to, or usual addresses such as `/about`. It can also ask one address that does not exist, to tell a real page from a catch-all answer. |
+| `agent-search` | One search on `/.well-known/search`, for a word from the title of the home page |
+| `nlweb-ask` | One question to `/ask`. The answer can cost money on a site that answers it with a language model. |
+| `no-bot-interference` | Pages of the run on the site again: up to 10 more requests, one after another. It stops when the site turns them away or does not answer. |
 
 ### Own mode beside other scanners
 
@@ -316,7 +344,7 @@ The sections below the jobs are collapsed, and most titles have a count. Select 
 
 A section with nothing to show is left out. A very long scanner message is cut and ends in `…`; `report.json` has all of it. A scorecard that is too long for a job summary is shortened there to its top and the accepted rules.
 
-A rule's title states what is true when the site passes. An entry under **Failing rules** or **Warnings** puts `Failing:` or `Warning:` before the title. Below it are the goal of the rule, what each scanner that failed or warned found, and links. **Failing rules** links to those scanners' pages for the check and to the rule's references, **Warnings** to the scanners' pages only. In own mode, a `See also:` line names the checks of the other scanners that the catalog maps to the rule.
+A rule's title states what is true when the site passes. An entry under **Failing rules** or **Warnings** puts `Failing:` or `Warning:` before the title. Below it are the goal of the rule, what each scanner that failed or warned found, and links. **Failing rules** links to those scanners' pages for the check and to the rule's references, **Warnings** to the scanners' pages only. Where Rollcall's own scanner judged the rule, a `How Rollcall judges it:` line under the goal can say by what thresholds. In own mode, a `See also:` line names the checks of the other scanners that the catalog maps to the rule.
 
 With several `urls`, the level of `isitagentready` belongs to the first URL, and its line says so. When some URLs did not answer, the line reads such as `2 of 3 URLs`, and the detail of `isitagentready` lists each of them with the reason. When the first URL did not answer, there is no level and no list of what the next level requires, and the line says so, such as `no score; the first URL did not answer (1 of 2 URLs)`. The rules below it then hold the results of the URLs that did answer. In `report.json`, the scanner's `unanswered` field holds the same list.
 

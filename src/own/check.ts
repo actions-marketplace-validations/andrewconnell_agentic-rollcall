@@ -9,7 +9,16 @@ export interface Page { url: string; response: Fetched; html: HTMLElement | null
 export interface SiteContext { site: string; fetcher: Fetcher; pages: string[] }
 export type Check =
   | { rule: string; judges: 'site'; run(ctx: SiteContext): Promise<Finding> }
-  | { rule: string; judges: 'page'; run(page: Page, ctx: SiteContext): Promise<Finding> };
+  | {
+    rule: string;
+    judges: 'page';
+    run(page: Page, ctx: SiteContext): Promise<Finding>;
+    /**
+     * Judges the answer to a page's request that is no page to read: a redirect to another origin,
+     * an error status except 429 and 5xx, not HTML, or over 5 MB. `null` leaves it to the engine.
+     */
+    judgeUnread?(response: Fetched, ctx: SiteContext): Promise<Finding | null>;
+  };
 
 /** What went wrong. `fetch failed` alone says nothing; its cause does. */
 export function reasonOf(error: unknown): string {
@@ -23,15 +32,28 @@ export function requireAnswer({ finalUrl, status }: Fetched, client?: string): v
   throw new Error(`${finalUrl} answered ${client === undefined ? '' : `${client} with `}${status}`);
 }
 
+/** The media type of the response, in lower case and without parameters; '' for none. */
+export const typeOf = ({ headers }: Pick<Fetched, 'headers'>): string =>
+  headers.get('content-type')?.split(';')[0]!.trim().toLowerCase() ?? '';
+
+/** The body's JSON value, or null when the body is not JSON. A byte order mark is allowed. */
+export function readJson({ body }: Fetched): { value: unknown } | null {
+  try {
+    return { value: JSON.parse(body.replace(/^\uFEFF/, '')) as unknown };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * True when the response is a web page and not a text file, by how its body
  * starts: a server can label a text file text/html, so the label only makes
  * any tag at the start enough.
  */
-export function isHtml({ headers, body }: Fetched): boolean {
-  const type = headers.get('content-type')?.split(';')[0]!.trim().toLowerCase();
+export function isHtml(response: Pick<Fetched, 'headers' | 'body'>): boolean {
   // trimStart takes a byte order mark with the white space
-  return (type === 'text/html' ? /^<[!?a-z]/i : /^(<!doctype html|<html)/i).test(body.trimStart());
+  return (typeOf(response) === 'text/html' ? /^<[!?a-z]/i : /^(<!doctype html|<html)/i)
+    .test(response.body.trimStart());
 }
 
 /** A file of the site. Throws when the server gave no answer to judge, or too large a file to read whole. */
@@ -54,6 +76,22 @@ export async function homeHeaders(ctx: SiteContext): Promise<{ url: string; head
   // an error page's headers say little about the site
   if (status >= 400) throw new Error(`the home page answered ${status}`);
   return { url: finalUrl, headers };
+}
+
+// The tree of the home page by its response, which the fetcher keeps for the
+// run. Only that page's: a tree is many times the size of its HTML.
+const homes = new WeakMap<Fetched, HTMLElement>();
+
+/** The home page after redirects, parsed once for the run: do not change its tree. Throws when there is no page to judge. */
+export async function homePage(ctx: SiteContext): Promise<{ url: string; response: Fetched; root: HTMLElement }> {
+  const response = await ctx.fetcher.get(ctx.site);
+  requireAnswer(response);
+  if (response.status >= 400) throw new Error(`the home page answered ${response.status}`);
+  if (response.truncated) throw new Error('the home page is larger than 5 MB');
+  if (!isHtml(response)) throw new Error('the home page is not HTML');
+  const root = homes.get(response) ?? parseHtml(response.body);
+  homes.set(response, root);
+  return { url: response.finalUrl, response, root };
 }
 
 /** A header as a message names it, a long value cut short. */
@@ -113,6 +151,38 @@ export const roleOf = (element: HTMLElement): string =>
   oneLine(element.getAttribute('role') ?? '').split(' ')[0]!.toLowerCase();
 
 export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/** The words that the attribute `name` of an element lists, such as its classes. */
+export const wordsOf = (element: HTMLElement, name: string): string[] =>
+  oneLine(element.getAttribute(name) ?? '').split(' ').filter((word) => word !== '');
+
+/** How many characters a text has, by code point, with each run of white space as one. */
+export const lengthOf = (text: string): number => [...oneLine(text)].length;
+
+/** The source of a script as it was served, without what `parseHtml` put in it. */
+export const scriptText = (script: HTMLElement): string => script.rawText.replaceAll(SET_APART, '/>');
+
+const HEAD_ONLY = new Set(['title', 'script', 'style', 'meta', 'link', 'base']);
+
+/** The text that a page's body shows. `skips` names what else to leave out; the text stops before `ends`. */
+export function pageText(
+  root: HTMLElement, skips: (element: HTMLElement) => boolean = () => false, ends?: Reading['ends'],
+): string {
+  const body = elements(root).find((element) => tagOf(element) === 'body');
+  // the body and </head> tags are optional: without a body, count all that only a head does not hold
+  return body === undefined
+    ? visibleText(root, { skips: (element) => HEAD_ONLY.has(tagOf(element)) || skips(element), ends })
+      .replace(/<!doctype[^<>]*>/i, '')
+    : visibleText(body, { skips, ends });
+}
+
+// the `type` of a script that is code: none, `module` or a JavaScript MIME type, parameters
+// aside. Any other is data, such as JSON-LD or an import map
+const RUNS = /^(|module|(application|text)\/(x-)?(ecma|java)script|text\/(javascript1\.[0-5]|jscript|livescript))$/;
+
+/** True for a script element that holds or loads code that a browser runs. */
+export const runs = (element: HTMLElement): boolean =>
+  tagOf(element) === 'script' && RUNS.test((element.getAttribute('type') ?? '').split(';')[0]!.trim().toLowerCase());
 
 /** A value as a message names it, a long one cut short. */
 export const cut = (value: string): string => (value.length > 200 ? `${value.slice(0, 200)}...` : value);

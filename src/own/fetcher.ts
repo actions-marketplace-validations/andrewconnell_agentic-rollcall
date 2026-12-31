@@ -1,22 +1,32 @@
 // Every request the own scanner makes: each response is kept for the run,
 // and a host is not hit harder than the limits here.
 import type { Deps } from '../types.ts';
+import { isHtml } from './check.ts';
 
 const AT_ONCE = 4;
 const PAUSE_MS = 100;              // between requests to one host
 const LIMIT_SECONDS = 20;          // for one get, redirects and body included
 const MAX_BYTES = 5 * 1024 * 1024;
+const START_BYTES = 64 * 1024;     // of a web page that is not wanted
 const MAX_REDIRECTS = 10;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
-export interface FetchVariant { accept?: string; userAgent?: string }
+export interface FetchVariant {
+  accept?: string;
+  userAgent?: string;
+  again?: number;                   // not sent: each number repeats a request that is kept without it
+  // `false`: only the status and headers are wanted, and the body is not downloaded.
+  // 'markdown': a file is wanted and not a web page, of which only the first 64 KB are kept
+  body?: false | 'markdown';
+}
 export interface Fetched {
   url: string;
   finalUrl: string;
   status: number;
   headers: Headers;                 // of the final response
-  body: string;                     // at most 5 MB
-  truncated: boolean;
+  body: string;                     // at most 5 MB; '' or a part of it when the variant says so
+  bytes: number;                    // received, decompressed; above 5 MB when truncated
+  truncated: boolean;               // the body is larger than 5 MB
   redirects: Array<{ from: string; to: string; status: number }>;
 }
 export interface Fetcher { get(url: string, variant?: FetchVariant): Promise<Fetched> }
@@ -33,17 +43,37 @@ function target(location: string, from: string): string {
   return url.href;
 }
 
-// Stops the download as soon as the body passes the limit.
-async function readBody(response: Response): Promise<{ body: string; truncated: boolean }> {
+// for a variant that wants no body
+async function dropBody(response: Response): Promise<Pick<Fetched, 'body' | 'bytes' | 'truncated'>> {
+  await response.body?.cancel();
+  return { body: '', bytes: 0, truncated: false };
+}
+
+const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
+
+// Stops the download as soon as the body passes the limit, or, when `unwanted`
+// takes the response by its start for one, there.
+async function readBody(
+  response: Response, unwanted: (start: string) => boolean = () => false,
+): Promise<Pick<Fetched, 'body' | 'bytes' | 'truncated'>> {
   const chunks: Uint8Array[] = [];
-  let size = 0;
+  let bytes = 0;
   let truncated = false;
   if (response.body !== null) {
     const reader = response.body.getReader();
     for (let part = await reader.read(); !part.done; part = await reader.read()) {
-      const room = MAX_BYTES - size;
+      const room = MAX_BYTES - bytes;
       chunks.push(part.value.subarray(0, room));
-      size += part.value.length;
+      const before = bytes;
+      bytes += part.value.length;
+      // asked once, when enough has arrived
+      if (before < START_BYTES && bytes >= START_BYTES) {
+        const start = decode(Buffer.concat(chunks).subarray(0, START_BYTES));
+        if (unwanted(start)) {
+          await reader.cancel();
+          return { body: start, bytes, truncated: false };
+        }
+      }
       if (part.value.length > room) {
         truncated = true;
         await reader.cancel();
@@ -51,8 +81,15 @@ async function readBody(response: Response): Promise<{ body: string; truncated: 
       }
     }
   }
-  return { body: new TextDecoder().decode(Buffer.concat(chunks)), truncated };
+  return { body: decode(Buffer.concat(chunks)), bytes, truncated };
 }
+
+// Most sites answer a request for markdown with their whole page. A run asks
+// that of every page, so it must not keep them.
+const readMarkdown = (response: Response): ReturnType<typeof readBody> =>
+  readBody(response, (body) => isHtml({ headers: response.headers, body }));
+
+type Read = (response: Response) => ReturnType<typeof readBody>;
 
 export function createFetcher(deps: Deps, version: string): Fetcher {
   const kept = new Map<string, Promise<Fetched>>();
@@ -68,7 +105,9 @@ export function createFetcher(deps: Deps, version: string): Fetcher {
     return turn;
   };
 
-  const follow = async (url: string, headers: Headers, signal: AbortSignal): Promise<Fetched> => {
+  const follow = async (
+    url: string, headers: Headers, read: Read, signal: AbortSignal,
+  ): Promise<Fetched> => {
     const redirects: Fetched['redirects'] = [];
     let current = url;
     for (;;) {
@@ -78,7 +117,7 @@ export function createFetcher(deps: Deps, version: string): Fetcher {
       if (location === null) {
         const { status, headers: answered } = response;
         return {
-          url, finalUrl: current, status, headers: answered, ...await readBody(response), redirects,
+          url, finalUrl: current, status, headers: answered, ...await read(response), redirects,
         };
       }
       await response.body?.cancel();
@@ -89,7 +128,7 @@ export function createFetcher(deps: Deps, version: string): Fetcher {
     }
   };
 
-  const limited = async (url: string, headers: Headers): Promise<Fetched> => {
+  const limited = async (url: string, headers: Headers, read: Read): Promise<Fetched> => {
     const controller = new AbortController();
     let cancel!: () => void;      // set by the executor below, which runs at once
     const expired = new Promise<never>((_, reject) => {
@@ -100,18 +139,18 @@ export function createFetcher(deps: Deps, version: string): Fetcher {
     });
     try {
       // the race holds even where a request does not heed its signal
-      return await Promise.race([follow(url, headers, controller.signal), expired]);
+      return await Promise.race([follow(url, headers, read, controller.signal), expired]);
     } finally {
       cancel();
     }
   };
 
   // the time limit starts once the request has its place
-  const queued = async (url: string, headers: Headers): Promise<Fetched> => {
+  const queued = async (url: string, headers: Headers, read: Read): Promise<Fetched> => {
     if (active < AT_ONCE) active += 1;
     else await new Promise<void>((resolve) => waiting.push(resolve));
     try {
-      return await limited(url, headers);
+      return await limited(url, headers, read);
     } finally {
       const next = waiting.shift();   // takes over the place
       if (next === undefined) active -= 1;
@@ -120,13 +159,14 @@ export function createFetcher(deps: Deps, version: string): Fetcher {
   };
 
   return {
-    get(url, { accept, userAgent } = {}) {
-      const key = JSON.stringify([url, accept, userAgent]);
+    get(url, { accept, userAgent, again, body } = {}) {
+      const key = JSON.stringify([url, accept, userAgent, again, body]);
       let answer = kept.get(key);
       if (answer === undefined) {
         const headers = new Headers({ 'user-agent': userAgent ?? USER_AGENT(version) });
         if (accept !== undefined) headers.set('accept', accept);
-        answer = queued(url, headers);
+        const read: Read = body === false ? dropBody : body === 'markdown' ? readMarkdown : (response) => readBody(response);
+        answer = queued(url, headers, read);
         kept.set(key, answer);
       }
       return answer;
