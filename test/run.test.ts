@@ -7,12 +7,14 @@ import { isitagentready } from '../src/adapters/isitagentready.ts';
 import { loadCatalog } from '../src/catalog.ts';
 import { consolidate } from '../src/consolidate.ts';
 import type { Options } from '../src/inputs.ts';
+import type { OwnOptions } from '../src/own/config.ts';
+import { MIXED_NOTE } from '../src/render/own.ts';
 import { finish, liveEnv, run, TOOL } from '../src/run.ts';
 import { renderBadge } from '../src/render/badge.ts';
 import { renderJson } from '../src/render/json.ts';
 import { renderHtml } from '../src/render/html.ts';
 import { renderBrief, renderFailingPages, renderScorecard } from '../src/render/scorecard.ts';
-import type { Detail, ScannerId, ScannerRun } from '../src/types.ts';
+import type { Detail, ExternalScannerId, ScannerId, ScannerRun } from '../src/types.ts';
 import { available, availableRun, checkResult, stub, stubEnv, stubs, tracked } from './stubs.ts';
 
 const OPTIONS: Options = {
@@ -22,6 +24,7 @@ const OPTIONS: Options = {
   outputDir: 'out',
   afdocsConfig: null,
   acceptList: null,
+  own: null,
 };
 
 describe('run', () => {
@@ -38,7 +41,7 @@ describe('run', () => {
     const started: ScannerId[] = [];
     const finish: Array<() => void> = [];
     const held = (id: ScannerId) => stub(id, (input) => new Promise<ScannerRun>((resolve) => {
-      expect(input).toEqual({ urls: OPTIONS.urls, afdocsConfig: null });
+      expect(input).toEqual({ urls: OPTIONS.urls, afdocsConfig: null, own: null });
       started.push(id);
       finish.push(() => resolve(available(id)));
     }));
@@ -165,6 +168,163 @@ describe('run', () => {
       afdocs: down('afdocs'),
     });
     expect((await run({ ...OPTIONS, failOn: 'fail' }, stubEnv({ adapters }))).exitCode).toBe(0);
+  });
+});
+
+describe('run: the own scanner', () => {
+  const SITE = 'http://localhost:8787/';
+  const CHECKING = `rollcall: checking ${SITE} from this machine; no URL is sent to a scanning service`;
+  const own: OwnOptions = {
+    site: SITE, profiles: 'all', dns: ['localhost'], exclude: [], maxPages: 200, local: true,
+    pages: { list: [SITE], sitemap: null },
+  };
+  const options: Options = { ...OPTIONS, urls: [SITE], scanners: ['rollcall'], own };
+
+  // test/fixtures/site, as scripts/serve-fixture-site.mts serves it
+  const fixtures = (async (url: string) => {
+    const { pathname } = new URL(url);
+    const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+    const type = { html: 'text/html', txt: 'text/plain', xml: 'application/xml' }[name.split('.').at(-1)!];
+    try {
+      const body = await readFile(new URL(`fixtures/site/${name}`, import.meta.url), 'utf8');
+      return new Response(body, { headers: { 'content-type': type! } });
+    } catch {
+      return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+    }
+  }) as typeof fetch;
+
+  async function scanning(
+    over: Partial<Options> = {}, env: Parameters<typeof stubEnv>[0] = {}, fetcher = fixtures,
+  ) {
+    const lines: string[] = [];
+    const written = new Map<string, string>();
+    const stubbed = stubEnv(
+      { writeFile: async (path, data) => { written.set(path, data); }, ...env },
+      (line) => lines.push(line),
+    );
+    stubbed.deps.fetch = fetcher;
+    return { ...await run({ ...options, ...over }, stubbed), lines, written };
+  }
+
+  it('judges the site itself, and writes the five files', async () => {
+    const { report, written, files, lines, exitCode } = await scanning();
+
+    expect([...written.keys()].sort()).toEqual(Object.values(files).sort());
+    expect(written.get(files.json)).toBe(renderJson(report));
+    expect(report.scanners).toMatchObject([{ scanner: 'rollcall', available: true, scopeCount: 1 }]);
+    expect(report.own).toMatchObject({ mixed: false, profiles: 'all', pages: 1, excluded: [] });
+    expect(report.own).not.toHaveProperty('run');
+    expect(report.own).not.toHaveProperty('dropped');
+    expect(report.own!.notChecked.length).toBeGreaterThan(0);
+    expect(report.rows.map((row) => row.ruleId)).toContain('robots-txt');
+    expect(report.rows.find((row) => row.ruleId === 'robots-txt')!.verdict).toBe('pass');
+    expect(lines).toEqual([CHECKING]);
+    expect(exitCode).toBe(0);
+  });
+
+  it('names the site before any request is made', async () => {
+    const seen: string[] = [];
+    const lines: string[] = [];
+    const env = stubEnv({}, (line) => lines.push(line));
+    env.deps.fetch = (async (url: string, init: RequestInit) => {
+      seen.push(lines.join());
+      return fixtures(url, init);
+    }) as typeof fetch;
+    await run(options, env);
+
+    expect(seen.length).toBeGreaterThan(0);
+    expect(new Set(seen)).toEqual(new Set([CHECKING]));
+  });
+
+  it('reports a sitemap that cannot be read as unavailable, and does not fail', async () => {
+    const down = (async () => new Response('', { status: 500 })) as typeof fetch;
+    const sitemap = { url: `${SITE}sitemap.xml`, include: [], exclude: [], sample: null };
+
+    const { report, exitCode, lines } = await scanning(
+      { failOn: 'fail', own: { ...own, pages: { list: [], sitemap } } }, {}, down,
+    );
+
+    expect(report.scanners).toMatchObject([
+      { scanner: 'rollcall', available: false, reason: `the sitemap ${SITE}sitemap.xml answered 500` },
+    ]);
+    expect(report.own).toMatchObject({ mixed: false, pages: 0 });
+    expect(report.own!.notChecked.length).toBeGreaterThan(0);
+    expect(report.rows.length).toBeGreaterThan(0);
+    expect(report.rows.every((row) => row.verdict === 'skip')).toBe(true);
+    expect(lines).toContain(`rollcall: scan failed: the sitemap ${SITE}sitemap.xml answered 500`);
+    expect(exitCode).toBe(0);
+  });
+
+  it('records it as unavailable after 30 minutes', async () => {
+    const started: number[] = [];
+    let expire!: () => void;
+    const adapters = stubs({ rollcall: stub('rollcall', () => new Promise<ScannerRun>(() => expire()), null) });
+
+    const { report } = await scanning({}, {
+      adapters,
+      startTimer: (ms, end) => { started.push(ms); expire = end; return () => {}; },
+    });
+
+    expect(started).toEqual([30 * 60_000]);
+    expect(report.scanners[0]!.reason).toBe('no result within the 30 minute limit');
+    expect(report.own).toMatchObject({ pages: 0 });
+  });
+
+  it('says how many pages are past max-pages, in the log and in what a person reads', async () => {
+    const list = [SITE, `${SITE}b`, `${SITE}c`];
+    const { report, lines, brief, summary, scorecard, written, files } = await scanning(
+      { own: { ...own, maxPages: 1, pages: { list, sitemap: null } } },
+    );
+
+    const words = '2 pages are past max-pages (1) and were not scanned';
+    expect(report.own).toMatchObject({ pages: 1, dropped: 2 });
+    expect(report.raw.rollcall).toMatchObject({ pages: [SITE], dropped: 2 });
+    expect(lines).toEqual([CHECKING, `rollcall: ${words}`]);
+    for (const text of [brief, summary, scorecard, written.get(files.html)]) expect(text).toContain(words);
+  });
+
+  it('says why no page was judged, in the log and in what a person reads', async () => {
+    const away = (async () => new Response(null, {
+      status: 301, headers: { location: 'https://www.a.test/' },
+    })) as typeof fetch;
+    const moved = (async (url: string, init: RequestInit) => (
+      url.startsWith(SITE) ? away(url, init) : new Response('', { headers: { 'content-type': 'text/html' } })
+    )) as typeof fetch;
+    const { report, lines, brief, summary, scorecard, written, files } = await scanning({}, {}, moved);
+
+    const words = `No page was judged. ${SITE}: redirects to https://www.a.test`;
+    expect(report.own!.unjudged).toEqual({ url: SITE, reason: 'redirects to https://www.a.test' });
+    expect(lines).toEqual([CHECKING, `rollcall: ${words}`]);
+    for (const text of [brief, summary, scorecard, written.get(files.html)]) expect(text).toContain(words);
+  });
+
+  it('exits 1 on a failing rule with fail-on fail', async () => {
+    const bare = (async () => new Response('not found', { status: 404 })) as typeof fetch;
+
+    const { report, exitCode, failure } = await scanning({ failOn: 'fail' }, {}, bare);
+
+    expect(report.rows.find((row) => row.ruleId === 'robots-txt')!.verdict).toBe('fail');
+    expect(exitCode).toBe(1);
+    expect(failure).toMatch(/fail-on is fail/);
+  });
+
+  it('says that a mixed run is not meant, and keeps a row for every rule', async () => {
+    const { report, lines } = await scanning({ scanners: ['afdocs', 'rollcall'] });
+
+    expect(lines).toEqual([CHECKING, MIXED_NOTE]);
+    expect(report.own).toMatchObject({ mixed: true, pages: 1 });
+    expect(report.rows).toHaveLength(loadCatalog().rules.length);
+  });
+
+  it('says that an accept entry for a rule the run left out was not used', async () => {
+    const acceptList = [{ rule: 'robots-txt', reason: 'x', pin: null }];
+    const exclude = [{ rule: 'robots-txt', reason: 'No crawlers here.' }];
+
+    const { report, lines } = await scanning({ acceptList, own: { ...own, exclude } });
+
+    expect(report.rows.map((row) => row.ruleId)).not.toContain('robots-txt');
+    expect(report.acceptList!.unused).toEqual(['robots-txt']);
+    expect(lines).toContain("accept-file: 'robots-txt' was not judged this run, so its entry was not used");
   });
 });
 
@@ -329,8 +489,8 @@ describe('run: accept list', () => {
 
   it('adds nothing to the report without a file', async () => {
     const { report, written, files, lines } = await accepting(null);
-    const runs = await Promise.all(OPTIONS.scanners.map(
-      (id) => failing()[id].run({ urls: OPTIONS.urls, afdocsConfig: null }, stubEnv().deps),
+    const runs = await Promise.all((OPTIONS.scanners as ExternalScannerId[]).map(
+      (id) => failing()[id].run({ urls: OPTIONS.urls, afdocsConfig: null, own: null }, stubEnv().deps),
     ));
     const env = stubEnv();
 
@@ -438,7 +598,10 @@ describe('liveEnv', () => {
     const env = liveEnv((line) => lines.push(line));
 
     expect(Object.entries(env.adapters).map(([key, a]) => [key, a.id]))
-      .toEqual([['isitagentready', 'isitagentready'], ['isagentready', 'isagentready'], ['afdocs', 'afdocs']]);
+      .toEqual([
+        ['isitagentready', 'isitagentready'], ['isagentready', 'isagentready'], ['afdocs', 'afdocs'],
+        ['rollcall', 'rollcall'],
+      ]);
     expect(env.tool).toBe(TOOL);
     expect(Buffer.from(env.font, 'base64').subarray(0, 4).toString()).toBe('wOF2');
     expect(env.runUrl).toBeNull();

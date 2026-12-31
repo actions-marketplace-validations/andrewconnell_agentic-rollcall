@@ -8,16 +8,21 @@ import { applyAcceptList, problemMessages } from './accept.ts';
 import { afdocs } from './adapters/afdocs.ts';
 import { isagentready } from './adapters/isagentready.ts';
 import { isitagentready } from './adapters/isitagentready.ts';
+import { rollcallAdapter, type RollcallRaw } from './adapters/rollcall.ts';
 import { loadCatalog } from './catalog.ts';
-import { consolidate } from './consolidate.ts';
+import { consolidate, type OwnRun } from './consolidate.ts';
 import type { Options } from './inputs.ts';
+import type { OwnOptions } from './own/config.ts';
+import { selectRules } from './own/select.ts';
 import { renderBadge } from './render/badge.ts';
 import { renderHtml } from './render/html.ts';
 import { renderJson } from './render/json.ts';
 import { link } from './render/markdown.ts';
+import { droppedWords, MIXED_NOTE, unjudgedWords } from './render/own.ts';
 import {
   renderBrief, renderFailingPages, renderScorecard, renderSummary, type ScorecardOptions,
 } from './render/scorecard.ts';
+import { CHECKS } from './rules/index.ts';
 import type {
   Adapter, Catalog, Deps, Detail, DetailBlock, Report, ScanInput, ScannerId, ScannerRun,
 } from './types.ts';
@@ -40,10 +45,11 @@ const FAILING_PAGES_CAP = 10;
 // accepted rules the log names; the scorecard lists them all
 const LOGGED_RULES_CAP = 20;
 
-// how long a scanner gets before it is recorded as unavailable; afdocs
-// is long because a full-site run is
-const HOSTED_DEADLINE_MINUTES = 10;
-const AFDOCS_DEADLINE_MINUTES = 45;
+// how long a scanner gets before it is recorded as unavailable; those
+// that read a whole site from here are given longer than the hosted ones
+const DEADLINE_MINUTES: Record<ScannerId, number> = {
+  isitagentready: 10, isagentready: 10, afdocs: 45, rollcall: 30,
+};
 
 // how long an abandoned scan may hold the process open after the run
 const EXIT_GRACE_MS = 5000;
@@ -70,8 +76,11 @@ export interface RunResult {
 }
 
 export function liveEnv(log: (line: string) => void): RunEnv {
+  const catalog = loadCatalog();
   return {
-    adapters: { isitagentready, isagentready, afdocs },
+    adapters: {
+      isitagentready, isagentready, afdocs, rollcall: rollcallAdapter(CHECKS, catalog, version),
+    },
     deps: {
       fetch: globalThis.fetch,
       sleep: (ms) => sleep(ms),
@@ -81,7 +90,7 @@ export function liveEnv(log: (line: string) => void): RunEnv {
         return () => clearTimeout(timer);
       },
     },
-    catalog: loadCatalog(),
+    catalog,
     tool: TOOL,
     now: new Date(),
     font: readFileSync(FONT, 'base64'),
@@ -109,7 +118,7 @@ function reasonOf(error: unknown): string {
 }
 
 async function scan(adapter: Adapter, input: ScanInput, env: RunEnv): Promise<ScannerRun> {
-  const minutes = adapter.id === 'afdocs' ? AFDOCS_DEADLINE_MINUTES : HOSTED_DEADLINE_MINUTES;
+  const minutes = DEADLINE_MINUTES[adapter.id];
   let cancel!: () => void;      // set by the executor below, which runs at once
   const expired = new Promise<never>((_, reject) => {
     cancel = env.deps.startTimer(minutes * 60_000, () => {
@@ -125,6 +134,21 @@ async function scan(adapter: Adapter, input: ScanInput, env: RunEnv): Promise<Sc
   } finally {
     cancel();
   }
+}
+
+// What the own scanner was asked. A run that is unavailable chose no
+// pages, but the rules it was to judge are known without one.
+function ownRun(own: OwnOptions, runs: ScannerRun[], catalog: Catalog): OwnRun {
+  const found = runs.find(({ scanner }) => scanner === 'rollcall');
+  if (found?.available) {
+    const { pages, dropped, unjudged, selection } = found.raw as RollcallRaw;
+    return {
+      ...selection, profiles: own.profiles, pages: pages.length, ...(dropped > 0 && { dropped }),
+      ...(unjudged !== undefined && { unjudged }),
+    };
+  }
+  const selection = selectRules(catalog, own, (id) => CHECKS.has(id));
+  return { ...selection, run: selection.run.map(({ id }) => id), profiles: own.profiles, pages: 0 };
 }
 
 // Where the full report is, for a reader of the job summary: not beside it,
@@ -158,7 +182,7 @@ function logAccepted({ rows, tally, acceptList }: Report, log: Deps['log']): voi
   const more = count > LOGGED_RULES_CAP ? ` and ${count - LOGGED_RULES_CAP} more` : '';
   log(`accept-file: ${count} ${count === 1 ? 'rule' : 'rules'} accepted${count > 0 ? `: ${named}${more}` : ''}`);
   for (const rule of unused) {
-    log(rows.find(({ ruleId }) => ruleId === rule)!.verdict === 'pass'
+    log(rows.find(({ ruleId }) => ruleId === rule)?.verdict === 'pass'
       ? `accept-file: '${rule}' passes, so its entry may no longer be needed`
       : `accept-file: '${rule}' was not judged this run, so its entry was not used`);
   }
@@ -176,18 +200,28 @@ function sending(id: ScannerId, host: string, urls: string[]): string {
 }
 
 export async function run(options: Options, env: RunEnv): Promise<RunResult> {
-  const { urls, afdocsConfig } = options;
+  const { urls, afdocsConfig, own } = options;
   const adapters = options.scanners.map((id) => env.adapters[id]);
   for (const { id, sendsUrlsTo } of adapters) {
     if (sendsUrlsTo !== null) env.deps.log(sending(id, sendsUrlsTo, urls));
   }
+  if (own !== null) {
+    env.deps.log(`rollcall: checking ${own.site} from this machine; no URL is sent to a scanning service`);
+    if (adapters.length > 1) env.deps.log(MIXED_NOTE);
+  }
 
   const runs = await Promise.all(
-    adapters.map((adapter) => scan(adapter, { urls, afdocsConfig }, env)),
+    adapters.map((adapter) => scan(adapter, { urls, afdocsConfig, own }, env)),
   );
   const consolidated = consolidate({
     catalog: env.catalog, runs, urls, tool: env.tool, now: env.now,
+    ...(own !== null && { own: ownRun(own, runs, env.catalog) }),
   });
+  if (consolidated.own !== undefined) {
+    for (const words of [droppedWords(consolidated.own), unjudgedWords(consolidated.own)]) {
+      if (words !== null) env.deps.log(`rollcall: ${words}`);
+    }
+  }
   const report = options.acceptList === null
     ? consolidated
     : applyAcceptList(consolidated, options.acceptList, problemMessages(env.catalog, runs));

@@ -12,9 +12,14 @@ import type {
 import { STYLE } from './html-style.ts';
 import { shorten, webUrl } from './markdown.ts';
 import {
-  badPages, brokenPins, cellsOf, count, DOTS, earlierWords, firstUrlMissing, headingWords, legend,
-  linksOf, marked, SCANNERS, scopeWords, SEVERITY_WORDS, unusedEntries,
+  columnsOf, excludedRules, extentWords, failedChecks, MIXED_NOTE, notCheckedRules, OWN_NAME, OWN_PLACE, ownMode,
+  seeAlso, uncheckedWords, unusedExclusionNotes,
+} from './own.ts';
+import {
+  badPages, brokenPins, cellsOf, DOTS, earlierWords, firstUrlMissing, headingWords, legend,
+  linksOf, marked, scopeWords, SEVERITY_WORDS, unusedEntries,
 } from './scorecard.ts';
+import { count, SCANNERS } from './words.ts';
 
 export interface HtmlOptions {
   detail: Detail;
@@ -89,9 +94,12 @@ function section(id: string, title: string, parts: string[]): string[] {
 function scannerCard(report: Report, scanner: Report['scanners'][number]): string {
   const { name, site } = SCANNERS[scanner.scanner];
   const { headline } = scanner;
-  const lines = [`<h2>${anchor(name, site)}</h2>`];
+  const own = scanner.scanner === 'rollcall';
+  const lines = [`<h2>${anchor(own ? OWN_NAME : name, site)}</h2>`];
   if (!scanner.available) {
     lines.push(`<p>Unavailable: ${text(scanner.reason!)}</p>`);
+  } else if (own) {
+    lines.push(`<p class="figure">${scopeWords(report, scanner)}</p>`, `<p>Where: ${OWN_PLACE}</p>`);
   } else {
     if (firstUrlMissing(report, scanner)) {
       lines.push('<p class="figure">No score</p>', '<p>The first URL did not answer.</p>');
@@ -114,7 +122,7 @@ function scannerCard(report: Report, scanner: Report['scanners'][number]): strin
 }
 
 function summary(report: Report, open: OpenJob[]): string {
-  const { tally, target } = report;
+  const { tally, target, own } = report;
   const { what, jobs } = headingWords(report, open);
   const accepted = tally.accepted ?? 0;
   const parts = (['fail', 'warn', 'pass', 'skip'] as const)
@@ -131,6 +139,8 @@ function summary(report: Report, open: OpenJob[]): string {
     '<section id="summary">',
     `<p class="target">Rollcall for Agent Readiness: ${anchor(target.primary, target.primary)}</p>`,
     `<h1>${what}${jobs}</h1>`,
+    ...(own?.mixed ? [`<p class="intro">${text(MIXED_NOTE)}</p>`] : []),
+    ...(own === undefined ? [] : extentWords(own).map((words) => `<p class="intro">${text(words)}</p>`)),
     '<div class="card tally">',
     // the list below says the same
     ...(parts.length === 0 ? [] : [`<div class="bar" aria-hidden="true">${parts.join('')}</div>`]),
@@ -180,6 +190,7 @@ function item(sign: string, row: Row, lines: string[]): string {
 function problem(report: Report, row: Row, verdict: 'fail' | 'warn', rules: Catalog['rules']): string {
   const cells = cellsOf(row).filter(([, found]) => found.status === verdict);
   const goal = rules.find(({ id }) => id === row.ruleId)?.description;
+  const also = seeAlso(report, row, rules);
   return item(dot(verdict), row, [
     ...(goal === undefined ? [] : [`<p class="goal">${text(goal)}</p>`]),
     ...cells.map(([id, found]) => `<p>${said(id, found.message, pageCounts(found))}</p>`),
@@ -187,6 +198,7 @@ function problem(report: Report, row: Row, verdict: 'fail' | 'warn', rules: Cata
       ...pinned.map((message) => `Pinned: ${quoted(message)}`),
       ...current.map((message) => `Now: ${quoted(message)}`),
     ])}`),
+    ...(also === null ? [] : [`<p>${text(also)}</p>`]),
     ...links(row, cells),
   ]);
 }
@@ -215,25 +227,40 @@ function pageLabel(report: Report, url: string): string {
   return path === '/' ? url : path;
 }
 
+interface PageRow { row: Row; reason?: string | undefined }
+
 // Each bad page once, with every rule that is not green on it.
 function pages(report: Report): string[] {
-  const found = new Map<string, { url: string; fail: Row[]; warn: Row[] }>();
+  const found = new Map<string, { url: string } & Record<'fail' | 'warn' | 'error', PageRow[]>>();
   for (const row of [...report.rows, ...report.unmapped]) {
-    for (const { url, status } of badPages(row)) {
-      const page = found.get(pageKey(url)) ?? { url, fail: [], warn: [] };
+    for (const { url, status, reason } of badPages(row)) {
+      const page = found.get(pageKey(url)) ?? { url, fail: [], warn: [], error: [] };
       found.set(pageKey(url), page);
-      page[status === 'fail' ? 'fail' : 'warn'].push(row);
+      page[status].push({ row, reason });
     }
   }
-  const names = (rows: Row[]): string => list(rows.map(
-    (row) => `${text(row.title)}${row.accepted === undefined ? '' : ` ${ACCEPTED}`}`,
+  const names = (rows: PageRow[]): string => list(rows.map(
+    ({ row }) => `${text(row.title)}${row.accepted === undefined ? '' : ` ${ACCEPTED}`}`,
   ));
-  const rows = [...found.values()]
+  // one reason, such as a 404, often holds for every rule
+  const byReason = (rows: PageRow[]): string => [...new Set(rows.map(({ reason }) => reason))]
+    .map((why) => `${why === undefined ? '' : text(why)}${names(rows.filter(({ reason }) => reason === why))}`)
+    .join('\n');
+  const all = [...found.values()];
+  const unchecked = all.some(({ error }) => error.length > 0);
+  const toFix = all.filter(({ fail, warn }) => fail.length + warn.length > 0).length;
+  const others = all.length - toFix;   // those that could only not be checked
+  const rows = all
     .sort((a, b) => b.fail.length - a.fail.length || b.warn.length - a.warn.length)
-    .map(({ url, fail, warn }) => [anchor(pageLabel(report, url), url), names(fail), names(warn)]);
-  return section('pages', `${count(rows.length, 'page')} to fix`, rows.length === 0 ? [] : [
-    '<p class="intro">Every page that a scanner failed or warned about, once each.</p>',
-    table('Pages to fix', ['Page', 'Fails', 'Warns'], rows),
+    .map(({ url, fail, warn, error }) => [
+      anchor(pageLabel(report, url), url), names(fail), names(warn), ...(unchecked ? [byReason(error)] : []),
+    ]);
+  const title = toFix === 0
+    ? `${count(others, 'page')} could not be checked`
+    : `${count(toFix, 'page')} to fix${others === 0 ? '' : `, ${others} could not be checked`}`;
+  return section('pages', title, rows.length === 0 ? [] : [
+    `<p class="intro">Every page that a scanner failed or warned about${unchecked ? ', or could not check' : ''}, once each.</p>`,
+    table('Pages to fix', ['Page', 'Fails', 'Warns', ...(unchecked ? ['Could not be checked'] : [])], rows),
   ]);
 }
 
@@ -262,9 +289,9 @@ function acceptedItem(row: Row): string {
   ]);
 }
 
-function accepted(report: Report): string[] {
+function accepted(report: Report, rules: Catalog['rules']): string[] {
   const rows = bySeverity(report.rows.filter((row) => row.accepted !== undefined));
-  const unused = unusedEntries(report).map(({ title, note }) => `${text(title)} ${note}`);
+  const unused = unusedEntries(report, rules).map(({ title, note }) => `${text(title)} ${note}`);
   return section('accepted', `${count(rows.length, 'accepted rule')}`, [
     ...(rows.length === 0 ? [] : [
       '<p class="intro">These fail or warn on purpose, so they are not counted.</p>',
@@ -283,20 +310,25 @@ function disagreements(rows: Row[]): string[] {
     ].join('\n')));
 }
 
-function answer(row: Row, found: Cell | undefined): string {
+function answer(row: Row, id: ScannerId): string {
+  const found = row.cells[id];
   if (found === undefined) return '';
   const { failingPages, testedPages } = found;
+  const unchecked = uncheckedWords(found, id);
   return [
     dot(found.status),
     ...(failingPages > 0 && testedPages > 1 ? [`${failingPages} of ${testedPages} pages`] : []),
     ...(marked(row, found) ? ['<span class="mark">†</span>'] : []),
+    ...(unchecked === '' ? [] : [`· ${unchecked}`]),
   ].join(' ');
 }
 
-function rulesTable(label: string, rows: Row[]): string {
-  return table(label, ['Rule', ...SCANNER_IDS.map((id) => SCANNERS[id].name)], rows.map((row) => [
+function rulesTable(report: Report, label: string, rows: Row[]): string {
+  const columns = columnsOf(report);
+  const heads = ownMode(report) ? ['Result'] : columns.map((id) => SCANNERS[id].name);
+  return table(label, ['Rule', ...heads], rows.map((row) => [
     `${text(row.title)}${row.accepted === undefined ? '' : ` ${ACCEPTED}`}`,
-    ...SCANNER_IDS.map((id) => answer(row, row.cells[id])),
+    ...columns.map((id) => answer(row, id)),
   ]));
 }
 
@@ -305,7 +337,7 @@ function urgency(row: Row): number {
   return row.accepted === undefined ? RANK[row.verdict] : (RANK.pass + RANK.warn) / 2;
 }
 
-function category(name: string, rows: Row[]): string {
+function category(report: Report, name: string, rows: Row[]): string {
   const total = (verdict: Row['verdict']): number =>
     rows.filter((row) => row.accepted === undefined && row.verdict === verdict).length;
   const taken = rows.filter((row) => row.accepted !== undefined).length;
@@ -319,24 +351,58 @@ function category(name: string, rows: Row[]): string {
     `<summary><span class="name">${text(name)}</span>`,
     `<span class="dots">${dots.join(' ')}</span>`,
     `<span class="counts">${counts}${taken > 0 ? `, ${taken} accepted` : ''}</span></summary>`,
-    rulesTable(`Rules: ${name}`, rows.toSorted((a, b) => urgency(b) - urgency(a))),
+    rulesTable(report, `Rules: ${name}`, rows.toSorted((a, b) => urgency(b) - urgency(a))),
     '</details>',
   ].join('\n');
 }
 
-function allRules(rows: Row[]): string[] {
+function allRules(report: Report): string[] {
+  const { rows } = report;
   const names = [...new Set(rows.map((row) => row.category))];
   return section('rules', `All ${count(rows.length, 'rule')}`, rows.length === 0 ? [] : [
     `<p class="intro">One dot per rule, with its worst verdict. Open a category to see its rules. ${
-      escapeHtml(legend(rows, '"n of m pages"'))}</p>`,
-    ...names.map((name) => category(name, rows.filter((row) => row.category === name))),
+      escapeHtml(legend(report, '"n of m pages"'))}</p>`,
+    ...names.map((name) => category(report, name, rows.filter((row) => row.category === name))),
   ]);
 }
 
-function unmapped(rows: Row[]): string[] {
+function unmapped(report: Report): string[] {
+  const { unmapped: rows } = report;
   return section('unmapped', 'Unmapped checks', rows.length === 0 ? [] : [
     '<p class="intro">Checks that no rule of the catalog covers yet. They are not counted.</p>',
-    rulesTable('Unmapped checks', rows),
+    rulesTable(report, 'Unmapped checks', rows),
+  ]);
+}
+
+// a table folded away, with how many rules are in it
+function folded(name: string, about: string, total: number, columns: string[], rows: string[][]): string[] {
+  return rows.length === 0 ? [] : [[
+    '<details class="category">',
+    `<summary><span class="name">${name}</span>`,
+    `<span class="dots">${about}</span>`,
+    `<span class="counts">${count(total, 'rule')}</span></summary>`,
+    table(name, columns, rows),
+    '</details>',
+  ].join('\n')];
+}
+
+// What the own scanner gave no verdict on although the profiles hold it.
+function notRun(report: Report, rules: Catalog['rules']): string[] {
+  const { own } = report;
+  if (own === undefined) return [];
+  const unused = unusedExclusionNotes(own).map(text);
+  const failed = failedChecks(report).map(({ title, message }) => [text(title), quoted(message)]);
+  return section('not-run', `Not judged${own.mixed ? " by Rollcall's own scanner" : ''}`, [
+    ...folded(
+      'Excluded', 'Left out by the config file', own.excluded.length, ['Rule', 'Reason'],
+      excludedRules(own, rules).map(({ title, reason }) => [text(title), quoted(reason)]),
+    ),
+    ...folded(
+      'Not checked', 'No check could run for these', own.notChecked.length, ['Why', 'Rules'],
+      notCheckedRules(own, rules).map(({ why, titles }) => [why, list(titles.map(text))]),
+    ),
+    ...folded('Could not be checked', 'The check ended in an error', failed.length, ['Rule', 'Why'], failed),
+    ...(unused.length === 0 ? [] : [`<h3>Not needed this run</h3>\n${list(unused)}`]),
   ]);
 }
 
@@ -396,10 +462,11 @@ export function renderHtml(report: Report, { detail, catalog, font }: HtmlOption
     ...fixFirst(report, open, catalog.rules),
     ...pages(report),
     ...warnings(report, catalog.rules),
-    ...accepted(report),
+    ...accepted(report, catalog.rules),
     ...disagreements(rows),
-    ...allRules(rows),
-    ...unmapped(report.unmapped),
+    ...notRun(report, catalog.rules),
+    ...allRules(report),
+    ...unmapped(report),
     ...scannerDetail(report, detail),
     `<footer>${text(tool.name)} ${text(tool.version)} · ${text(time)}</footer>`,
     '</main>',

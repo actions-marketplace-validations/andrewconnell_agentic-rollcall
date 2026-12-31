@@ -1,7 +1,7 @@
 {
   "name": "@andrewconnell/agentic-rollcall",
   "version": "0.4.1",
-  "description": "Rollcall for Agent Readiness: one report from three agent-readiness scanners.",
+  "description": "One report on agent readiness, from three scanners or from Rollcall's own checks.",
   "license": "MIT",
   "author": "Andrew Connell",
   "homepage": "https://agentic-rollcall.andrewconnell.com/",
@@ -55,6 +55,7 @@
     "esbuild": "0.28.2",
     "isagentready": "0.5.0",
     "js-yaml": "^5.6.1",
+    "node-html-parser": "7.1.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2",
     "yaml": "2.9.1"

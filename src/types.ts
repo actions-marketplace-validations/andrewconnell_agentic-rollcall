@@ -1,13 +1,28 @@
 import type { AgentDocsConfig } from 'afdocs';
+import type { Exclusion, OwnOptions } from './own/config.ts';
+import type { NotCheckedReason } from './own/select.ts';
 
-export type ScannerId = 'isitagentready' | 'isagentready' | 'afdocs';
-export const SCANNER_IDS: readonly ScannerId[] = ['isitagentready', 'isagentready', 'afdocs'];
+// `rollcall` is the own scanner; the rest are other projects'
+export type ScannerId = 'isitagentready' | 'isagentready' | 'afdocs' | 'rollcall';
+export type ExternalScannerId = Exclude<ScannerId, 'rollcall'>;
+// those a run takes when none is named, and those whose checks the catalog maps
+export const DEFAULT_SCANNERS: readonly ExternalScannerId[] = ['isitagentready', 'isagentready', 'afdocs'];
+// every scanner a caller can name, in run order
+export const SCANNER_IDS: readonly ScannerId[] = [...DEFAULT_SCANNERS, 'rollcall'];
+// a kind of site; a rule in `base` is for every kind
+export type Profile = 'content' | 'docs' | 'ecommerce' | 'app';
+export const PROFILE_IDS: readonly Profile[] = ['content', 'docs', 'ecommerce', 'app'];
+// where the own check of a rule can run
+export type Reach = 'local' | 'public' | 'browser' | 'hosted';
 export type Status = 'pass' | 'warn' | 'fail' | 'skip' | 'error';
 export type Verdict = 'pass' | 'warn' | 'fail' | 'skip';
 export type Scope = 'site' | 'page';
 export type RunScope = 'url-list' | 'site' | 'page-list';
 
-export interface PageStatus { url: string; status: Status }
+export interface PageStatus {
+  url: string; status: Status;
+  reason?: string;         // why the own scanner could not check it, with `error` only
+}
 export interface CheckResult {
   scanner: ScannerId;
   checkId: string;
@@ -38,6 +53,7 @@ export type ScannerRun =
 export interface ScanInput {
   urls: string[];                 // validated, deduped, first is primary
   afdocsConfig: Partial<AgentDocsConfig> | null;   // read and checked, see src/inputs.ts
+  own: OwnOptions | null;         // null unless the own scanner runs
 }
 export interface Deps {
   fetch: typeof fetch;
@@ -75,7 +91,10 @@ export interface CatalogRule {
   category: string; job: string;       // the id of a CatalogJob
   severity: 'high' | 'medium' | 'low';
   scope: Scope; references: string[];
-  checks: Partial<Record<ScannerId, string[]>>;
+  profiles: Array<'base' | Profile>;
+  reach: Reach;
+  judges: Scope;                       // what the own check judges; `scope` is how the others answer
+  checks: Partial<Record<ScannerId, string[]>>;   // never `rollcall`, whose check ids are the rule ids
 }
 export interface Catalog {
   version: number; categories: string[]; jobs: CatalogJob[]; rules: CatalogRule[];
@@ -101,6 +120,18 @@ export interface Tally {
   pass: number; warn: number; fail: number; skip: number; applicable: number;
   accepted?: number;       // rows with `accepted`, which are in no other count
 }
+// what the own scanner was asked to judge, and what it left out
+export interface OwnReport {
+  mixed: boolean;          // another scanner ran in the same run
+  profiles: Profile[] | 'all';
+  leftOut: number;         // rules outside the profiles
+  pages: number;
+  dropped?: number;        // pages past max-pages, not scanned; none without it
+  unjudged?: { url: string; reason: string };   // the first page, only when none could be judged
+  excluded: Exclusion[];
+  notChecked: Array<{ rule: string; why: NotCheckedReason }>;
+  unusedExclusions: string[];   // excluded, but outside the profiles
+}
 export interface Report {
   schemaVersion: 1;
   tool: { name: string; version: string };
@@ -115,11 +146,13 @@ export interface Report {
   unmapped: Row[];        // ruleId is `${scanner}:${checkId}`, severity and scope null
   raw: Partial<Record<ScannerId, unknown>>;
   acceptList?: {           // present only when an accept file was given
-    unused: string[];      // rule ids whose verdict was pass or skip
+    // rule ids whose verdict was pass or skip, or that an own run has no row for
+    unused: string[];
     // one item per message that is not pinned; `pinned` is all that the pin
     // has for the scanner, and is empty when it does not name the scanner
     unmatchedPins: Array<{
       rule: string; scanner: ScannerId; pinned: string[]; current: string;
     }>;
   };
+  own?: OwnReport;         // present only when the own scanner was named
 }

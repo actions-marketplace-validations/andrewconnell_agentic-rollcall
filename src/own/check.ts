@@ -1,0 +1,177 @@
+// What a check of the own scanner is given and what it answers, and the
+// helpers that checks share for reading HTML.
+import { parse, TextNode, type HTMLElement, type Node } from 'node-html-parser';
+import type { Status } from '../types.ts';
+import type { Fetched, Fetcher } from './fetcher.ts';
+
+export interface Finding { status: Status; message: string }
+export interface Page { url: string; response: Fetched; html: HTMLElement | null }   // null when not HTML
+export interface SiteContext { site: string; fetcher: Fetcher; pages: string[] }
+export type Check =
+  | { rule: string; judges: 'site'; run(ctx: SiteContext): Promise<Finding> }
+  | { rule: string; judges: 'page'; run(page: Page, ctx: SiteContext): Promise<Finding> };
+
+/** What went wrong. `fetch failed` alone says nothing; its cause does. */
+export function reasonOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message;
+}
+
+/** Throws when the server was too busy or failed: that says nothing about what the site serves. */
+export function requireAnswer({ finalUrl, status }: Fetched, client?: string): void {
+  if (status !== 429 && status < 500) return;
+  throw new Error(`${finalUrl} answered ${client === undefined ? '' : `${client} with `}${status}`);
+}
+
+/**
+ * True when the response is a web page and not a text file, by how its body
+ * starts: a server can label a text file text/html, so the label only makes
+ * any tag at the start enough.
+ */
+export function isHtml({ headers, body }: Fetched): boolean {
+  const type = headers.get('content-type')?.split(';')[0]!.trim().toLowerCase();
+  // trimStart takes a byte order mark with the white space
+  return (type === 'text/html' ? /^<[!?a-z]/i : /^(<!doctype html|<html)/i).test(body.trimStart());
+}
+
+/** A file of the site. Throws when the server gave no answer to judge, or too large a file to read whole. */
+export async function readFile(ctx: SiteContext, path: string): Promise<Fetched> {
+  const response = await ctx.fetcher.get(new URL(path, ctx.site).href);
+  requireAnswer(response);
+  if (response.status === 200 && response.truncated) throw new Error(`${response.url} is larger than 5 MB`);
+  return response;
+}
+
+/** Why the response is not a text file of the site, or null when it is one. */
+export function notTextFile(response: Fetched): string | null {
+  if (response.status !== 200) return `answered ${response.status}`;
+  return isHtml(response) ? 'is HTML, not a text file' : null;
+}
+
+/** The home page's headers after redirects, and where they came from. Throws when it answers with an error. */
+export async function homeHeaders(ctx: SiteContext): Promise<{ url: string; headers: Headers }> {
+  const { status, headers, finalUrl } = await ctx.fetcher.get(ctx.site);
+  // an error page's headers say little about the site
+  if (status >= 400) throw new Error(`the home page answered ${status}`);
+  return { url: finalUrl, headers };
+}
+
+/** A header as a message names it, a long value cut short. */
+export function headerAsFound(name: string, value: string): string {
+  return `${name}: ${cut(value)}`;
+}
+
+// elements whose text a reader of the page does not see
+const UNSEEN = new Set(['script', 'style', 'template', 'noscript']);
+// elements that a browser sets apart from the text around them
+const BLOCKS = new Set([
+  'address', 'article', 'aside', 'blockquote', 'body', 'br', 'caption', 'dd', 'details', 'dialog', 'div',
+  'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'head', 'header', 'hr', 'html', 'li', 'main', 'nav', 'ol', 'option', 'p', 'pre', 'section', 'summary',
+  'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'title', 'tr', 'ul',
+]);
+
+// The end of a tag after an unquoted value that ends in a slash, such as
+// `<a href=/posts/>`. The slash is part of the value, but the parser takes
+// `/>` for the end of an element without content, so white space goes
+// between the two. It is a form feed, for `visibleText` to know it again
+// where the pattern met text and not a tag.
+const SLASH_END = /(=[^\s"'<>=]*\/)>/g;
+const SET_APART = '/\f>';
+
+/**
+ * A page's HTML as a tree, near to the one a browser makes but not the same:
+ * the parser repairs less, and takes a `/>` after a quoted value or a space
+ * for the end of the element. Unclosed tags do not stall it.
+ */
+export function parseHtml(body: string): HTMLElement {
+  return parse(body.replace(SLASH_END, '$1\f>'), {
+    // the parser's repair of unclosed tags takes minutes for a few kilobytes of them
+    parseNoneClosedTags: true,
+    // `pre` is left to be parsed, as its content is HTML
+    blockTextElements: { script: true, style: true, noscript: true },
+  });
+}
+
+/** A page check's tree. The engine gives page checks only pages that it parsed. */
+export function pageHtml({ url, html }: Page): HTMLElement {
+  if (html === null) throw new Error(`${url} is not HTML`);
+  return html;
+}
+
+/** An element's name in lower case; '' for the root of a tree. */
+export const tagOf = (element: HTMLElement): string => element.rawTagName?.toLowerCase() ?? '';
+
+export const isBlock = (element: HTMLElement): boolean => BLOCKS.has(tagOf(element));
+
+/** True for an element that is hidden from every reader, with all under it. */
+export const isHidden = (element: HTMLElement): boolean =>
+  element.hasAttribute('hidden') || element.getAttribute('aria-hidden')?.toLowerCase() === 'true';
+
+/** The role that `role` gives an element, which is the first one it lists. */
+export const roleOf = (element: HTMLElement): string =>
+  oneLine(element.getAttribute('role') ?? '').split(' ')[0]!.toLowerCase();
+
+export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
+
+/** A value as a message names it, a long one cut short. */
+export const cut = (value: string): string => (value.length > 200 ? `${value.slice(0, 200)}...` : value);
+
+// what a browser that runs scripts does not show as part of the page
+const UNJUDGED = new Set(['template', 'noscript']);
+
+/** The elements under `root` in document order, without those that `skips` names and all under them. */
+export function elements(root: HTMLElement, skips: (element: HTMLElement) => boolean = () => false): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  const left: HTMLElement[] = [root];
+  for (let element = left.pop(); element !== undefined; element = left.pop()) {
+    if (element !== root) found.push(element);
+    for (let index = element.childNodes.length - 1; index >= 0; index -= 1) {
+      const child = element.childNodes[index]!;
+      if (child instanceof TextNode) continue;
+      const next = child as HTMLElement;   // comments are not parsed
+      if (!UNJUDGED.has(tagOf(next)) && !skips(next)) left.push(next);
+    }
+  }
+  return found;
+}
+
+export interface Reading {
+  skips?: (element: HTMLElement) => boolean;                 // left out, with all under it
+  ends?: (element: HTMLElement) => boolean;                  // the text stops before it; never asked of `root`
+  standsFor?: (element: HTMLElement) => string | undefined;  // text in place of its content
+}
+
+/** The text under `root` in document order, entities decoded, blocks set apart by a space. */
+export function visibleText(root: HTMLElement, reading: Reading = {}): string {
+  const { skips = () => false, ends = () => false, standsFor = () => undefined } = reading;
+  let text = '';
+  let apart = false;            // a block began or ended since the last text
+  let spaced = true;            // `text` is empty or ends in white space
+  // a list of its own: a hostile page can nest deeper than a call stack.
+  // null marks the end of a block
+  const left: Array<Node | string | null> = [root];
+  for (let node = left.pop(); node !== undefined; node = left.pop()) {
+    if (node === null) {
+      apart = true;
+    } else if (typeof node === 'string' || node instanceof TextNode) {
+      const next = typeof node === 'string' ? node : node.text.replaceAll(SET_APART, '/>');
+      if (apart && !spaced && !/^\s/.test(next)) text += ' ';
+      text += next;
+      spaced = /\s$/.test(next);
+      apart = false;
+    } else {
+      const element = node as HTMLElement;
+      if (UNSEEN.has(tagOf(element)) || skips(element)) continue;
+      if (element !== root && ends(element)) break;
+      if (isBlock(element)) {
+        apart = true;
+        left.push(null);
+      }
+      const instead = standsFor(element);
+      if (instead !== undefined) left.push(` ${instead} `);
+      else for (let index = node.childNodes.length - 1; index >= 0; index -= 1) left.push(node.childNodes[index]!);
+    }
+  }
+  return text;
+}

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { applyAcceptList } from '../../src/accept.ts';
+import { loadCatalog } from '../../src/catalog.ts';
 import { MESSAGE_CAP } from '../../src/render/markdown.ts';
 import {
   renderBrief, renderFailingPages, renderScorecard, renderSummary, SUMMARY_CAP_BYTES,
@@ -7,6 +9,7 @@ import type {
   CatalogRule, Cell, Detail, PageStatus, Report, Row, ScannerId, Status, Tally,
 } from '../../src/types.ts';
 import { JOBS } from '../stubs.ts';
+import { mixedReport, OWN_SITE, ownReport } from './report-fixture.ts';
 
 function page(name: string, status: Status = 'fail'): PageStatus {
   return { url: `https://example.com/${name}`, status };
@@ -86,7 +89,7 @@ function render(
 function goal(id: string, description: string): CatalogRule {
   return {
     id, title: id, description, category: 'content', job: 'job', severity: 'medium',
-    scope: 'site', references: [], checks: {},
+    scope: 'site', references: [], profiles: ['base'], reach: 'local', judges: 'site', checks: {},
   };
 }
 
@@ -930,5 +933,213 @@ describe('accepted rules', () => {
       + 'Not needed this run:\n- fine title passes now. If it keeps passing, remove it from the accept file.\n\n'
       + 'This scorecard is shortened');
     expect(summary).not.toContain('Blocked: Amazonbot.');
+  });
+});
+
+describe('the own scanner', () => {
+  const catalog = loadCatalog();
+  const titleOf = (id: string) => catalog.rules.find((rule) => rule.id === id)!.title;
+  const using = { detail: {}, failingPagesCap: 5, catalog, fullReport: FULL_REPORT };
+  const scorecard = (extra: Partial<Report> = {}) => renderScorecard({ ...ownReport, ...extra }, using);
+  const withOwn = (extra: Partial<NonNullable<Report['own']>>) => scorecard({ own: { ...ownReport.own!, ...extra } });
+  const NOTE = "This run mixes Rollcall's own scanner with other scanners. The own scanner is meant to be run in their place, not beside them.";
+  const LINE = "- [Rollcall's own checks](https://github.com/andrewconnell/agentic-rollcall): ";
+
+  it('matches its snapshot', async () => {
+    await expect(scorecard()).toMatchFileSnapshot('./__snapshots__/scorecard-own.md');
+  });
+
+  it('says in the brief how many pages it judged, where, and for which profiles', () => {
+    const lines = renderBrief(ownReport, using).split('\n');
+    expect(lines).toContain(`${LINE}4 pages; local, no URL is sent to a scanning service`);
+    expect(lines).toContain('Profiles: content, ecommerce. 12 rules are outside these profiles and were not run.');
+    expect(lines).not.toContain(NOTE);
+  });
+
+  it('gives the reason when it was unavailable', () => {
+    const scanners: Report['scanners'] = [
+      { scanner: 'rollcall', available: false, reason: 'no page matches', scope: null, headline: null },
+    ];
+    expect(scorecard({ scanners }).split('\n')).toContain(`${LINE}unavailable: no page matches`);
+  });
+
+  it('words the profiles by what they leave out', () => {
+    expect(withOwn({ profiles: 'all', leftOut: 0 }).split('\n')).toContain('Profiles: all');
+    expect(withOwn({ leftOut: 1 })).toContain('. 1 rule is outside these profiles and was not run.\n');
+  });
+
+  it('says why no page was judged, with the reason escaped and cut', () => {
+    const unjudged = { url: 'https://a.test/[x]', reason: `<b>${'x'.repeat(MESSAGE_CAP)}` };
+    expect(withOwn({ unjudged })).toContain('\nNo page was judged. https://a.test/\\[x\\]: &lt;b&gt;xxx');
+    expect(withOwn({ unjudged })).not.toContain('x'.repeat(MESSAGE_CAP));
+    expect(withOwn({ unjudged: { url: 'https://a.test/', reason: 'reset' }, mixed: true }))
+      .toContain("\nNo page was judged by Rollcall's own scanner. https://a.test/: reset\n");
+  });
+
+  it('says how many pages are past max-pages, also in the brief and in a shortened summary', () => {
+    const cut = { ...ownReport, own: { ...ownReport.own!, pages: 4, dropped: 3 } };
+    const line = '3 pages are past max-pages (4) and were not scanned.';
+    const detail: Detail = {
+      rollcall: [{ kind: 'table', heading: 'T', columns: ['Text'], rows: Array<string[]>(1100).fill(['x'.repeat(MESSAGE_CAP)]) }],
+    };
+    const summary = renderSummary(cut, { ...using, detail, path: 'out/scorecard.md' });
+    expect(summary).toContain('This scorecard is shortened');
+    for (const text of [renderBrief(cut, using), renderScorecard(cut, using), summary]) {
+      expect(text.split('\n')).toContain(line);
+    }
+    expect(withOwn({ pages: 4, dropped: 1 })).toContain('\n1 page is past max-pages (4) and was not scanned.\n');
+    expect(withOwn({ pages: 4, dropped: 3, mixed: true }))
+      .toContain("\n3 pages are past max-pages (4) and were not scanned by Rollcall's own scanner.\n");
+    expect(scorecard()).not.toContain('max-pages');
+  });
+
+  it('lists the excluded rules with their reasons, and the exclusions not needed', () => {
+    expect(titles(scorecard())).toContain('Excluded (1)');
+    expect(section(scorecard(), 'Excluded')).toEqual([
+      `- **${titleOf('sitemap')}**: The build adds the sitemap when it deploys.`,
+      'Not needed this run:',
+      "- 'mcp-server-card' is excluded, but the profiles already leave it out",
+    ]);
+  });
+
+  it('has only the note when no exclusion was needed', () => {
+    const markdown = withOwn({ excluded: [] });
+    expect(titles(markdown).join()).not.toContain('Excluded');
+    expect(markdown).toContain(
+      "\n\nNot needed this run:\n- 'mcp-server-card' is excluded, but the profiles already leave it out\n\n<details>",
+    );
+  });
+
+  it('adds nothing when the file excludes no rule', () => {
+    expect(withOwn({ excluded: [], unusedExclusions: [] })).not.toContain('\n\n\n');
+  });
+
+  it('keeps a hostile reason of an exclusion on its line, as text', () => {
+    const reason = 'a | b `c`\n</details><script>alert(1)</script> [x](javascript:1) & "d"';
+    expect(section(withOwn({ excluded: [{ rule: 'sitemap', reason }] }), 'Excluded')[0]).toBe(
+      `- **${titleOf('sitemap')}**: a \\| b \`c\` &lt;/details&gt;&lt;script&gt;alert(1)&lt;/script&gt; \\[x\\](javascript:1) &amp; "d"`,
+    );
+  });
+
+  it('lists the site checks that ended in an error, with why', () => {
+    expect(titles(scorecard())).toContain('Could not be checked (1)');
+    expect(section(scorecard(), 'Could not be checked')).toEqual([
+      `- **${titleOf('robots-txt')}**: no answer within 20 seconds`,
+    ]);
+    const rows = ownReport.rows.filter(({ ruleId }) => ruleId !== 'robots-txt');
+    expect(titles(scorecard({ rows })).join()).not.toContain('Could not be checked');
+    expect(titles(render({ rows: [row('one', { afdocs: found('error') })] })).join()).not.toContain('Could not be checked');
+  });
+
+  it('titles the pages by what is wrong with them', () => {
+    const rows = ownReport.rows.filter(({ ruleId }) => ruleId === 'document-title');
+    expect(titles(scorecard({ rows }))).toContain('Pages that could not be checked (1)');
+  });
+
+  it('groups the rules it did not check by reason', () => {
+    const title = (id: string) => `  - ${titleOf(id)}`;
+    expect(titles(scorecard())).toContain('Not checked (5)');
+    expect(section(scorecard(), 'Not checked')).toEqual([
+      '- needs the public site (1)', title('https'),
+      '- needs a browser (1)', title('keyboard-access'),
+      '- needs a hosted service (1)', title('webmcp-tools'),
+      '- not checked yet (2)', title('content-dates'), title('agent-checkout'),
+    ]);
+  });
+
+  it('leaves both sections out when there is nothing in them', () => {
+    const all = titles(withOwn({ excluded: [], notChecked: [], unusedExclusions: [] })).join();
+    expect(all).not.toMatch(/Excluded|Not checked/);
+  });
+
+  it('names the matching checks of the other scanners under a failure and a warning', () => {
+    expect(section(scorecard(), 'Failing rules')).toContain('  - See also: IsAgentReady (ia.image-alt)');
+    expect(section(scorecard(), 'Warnings').join()).toContain('  - See also: afdocs (');
+  });
+
+  it('has no "See also" for a rule that maps no other scanner', () => {
+    const rules = catalog.rules.map((rule) => ({ ...rule, checks: {} }));
+    expect(renderScorecard(ownReport, { ...using, catalog: { ...catalog, rules } })).not.toContain('See also');
+  });
+
+  it('has one column, and says beside a dot which pages could not be checked', () => {
+    const lines = section(scorecard(), 'All rules');
+    expect(lines[1]).toBe('| Category | Rule | Result |');
+    expect(lines.filter((line) => line.endsWith('| 🟢 · 1 page could not be checked |'))).toHaveLength(1);
+    expect(lines.filter((line) => line.endsWith('| 🔴 (2/4 pages) · 1 page could not be checked |'))).toHaveLength(1);
+    expect(lines.filter((line) => line.endsWith('| 🟡 |'))).toHaveLength(1);
+  });
+
+  it('explains its own dots only', () => {
+    const [legend] = section(scorecard(), 'All rules');
+    expect(legend).toContain("Rollcall's own verdict");
+    expect(legend).toContain('(n/m pages) means that n of the m pages scanned fail');
+    expect(legend).not.toMatch(/afdocs|†|empty cell/);
+  });
+
+  it('has no section about other scanners', () => {
+    expect(titles(scorecard()).join()).not.toMatch(/disagree|detail|Unmapped/);
+  });
+
+  it('lists the pages it could not check after the failing ones', () => {
+    const items = [
+      `- 🔴 [${OWN_SITE}about](${OWN_SITE}about) (rollcall)`,
+      `- 🔴 [${OWN_SITE}blog](${OWN_SITE}blog) (rollcall)`,
+      `- ⚫ [${OWN_SITE}gone](${OWN_SITE}gone) (rollcall, could not be checked: the page answered 404)`,
+    ];
+    expect(titles(scorecard())).toContain('Pages to fix, or that could not be checked (3)');
+    expect(section(scorecard(), 'Pages to fix, or that could not be checked')).toEqual(expect.arrayContaining(items));
+    // the rule that passes lists its unread page too
+    expect(renderFailingPages(ownReport).split('\n').filter((line) => line.startsWith('- ')))
+      .toEqual([items[2], ...items]);
+  });
+
+  it("keeps another scanner's verdict on a page that it could not check itself", () => {
+    const cells = {
+      afdocs: found('fail', { pages: [page('a'), page('b', 'error')] }),
+      rollcall: found('pass', { pages: [page('a', 'error'), page('c', 'error')] }),
+    };
+    const lines = renderFailingPages({ ...mixedReport, rows: [failing('one', { cells })] }).split('\n');
+    expect(lines.filter((line) => line.startsWith('- '))).toEqual([
+      '- 🔴 [https://example.com/a](https://example.com/a) (afdocs)',
+      '- ⚫ [https://example.com/c](https://example.com/c) (rollcall, could not be checked)',
+    ]);
+  });
+
+  it('names the entries of the accept file whose rules it did not run', () => {
+    const accepted = applyAcceptList(ownReport, [{ rule: 'https', reason: 'x', pin: null }], new Map());
+    expect(section(renderScorecard(accepted, using), 'Accepted')).toEqual([
+      'Not needed this run:',
+      `- ${titleOf('https')} was not judged this run, so its entry was not used.`,
+    ]);
+  });
+
+  it('stays readable in a job summary', () => {
+    const options = { ...using, path: 'out/scorecard.md' };
+    expect(renderSummary(ownReport, options)).toBe(scorecard());
+    expect(renderSummary(mixedReport, options)).toContain(NOTE);
+  });
+
+  describe('beside another scanner', () => {
+    const mixed = renderScorecard(mixedReport, using);
+
+    it('says at the top that this is not its intended use', () => {
+      expect(mixed.split('\n').slice(0, 4)).toEqual([expect.stringMatching(/^## /), '', NOTE, '']);
+    });
+
+    it('is one more column', () => {
+      const lines = section(mixed, 'All rules');
+      expect(lines[1]).toBe('| Category | Rule | isitagentready | isagentready | afdocs | rollcall |');
+      expect(lines.filter((line) => line.endsWith('|  |  | 🟢 | 🟡 |'))).toHaveLength(1);
+      expect(lines.filter((line) => line.endsWith('|  |  | 🟢 |  |'))).toHaveLength(1);
+      expect(lines[0]).toContain('afdocs passes some checks on a threshold');
+      expect(lines[0]).toContain('An empty cell of Rollcall can also mean');
+    });
+
+    it('says that the profiles were its own, and gives no "See also"', () => {
+      expect(mixed).toContain("12 rules are outside these profiles and were not run by Rollcall's own scanner.");
+      expect(mixed).not.toContain('See also');
+      expect(titles(mixed)).toEqual(expect.arrayContaining(['Excluded (1)', 'Not checked (5)']));
+    });
   });
 });

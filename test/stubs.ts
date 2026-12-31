@@ -1,5 +1,7 @@
 // Stub adapters and a run environment that touches no network and no disk.
+import { rollcallAdapter } from '../src/adapters/rollcall.ts';
 import { loadCatalog } from '../src/catalog.ts';
+import { CHECKS } from '../src/rules/index.ts';
 import type { RunEnv } from '../src/run.ts';
 import type {
   Adapter, CheckResult, Deps, PageStatus, ScannerId, ScannerRun, Status,
@@ -14,6 +16,7 @@ export function catalogRule(
   return {
     id, title: `${id} title`, description: `${id} description`, category, scope,
     job: 'job', severity: 'medium', references: [`https://example.com/${id}`], checks,
+    profiles: ['base'], reach: 'local', judges: scope,
   };
 }
 
@@ -55,8 +58,12 @@ export function stub(
   };
 }
 
-export function stubs(over: Partial<Record<ScannerId, Adapter>> = {}): Record<ScannerId, Adapter> {
+// the own scanner is the real one: it asks only what `deps.fetch` answers
+export function stubs(
+  over: Partial<Record<ScannerId, Adapter>> = {},
+): Record<ScannerId, Adapter> {
   return {
+    rollcall: rollcallAdapter(CHECKS, loadCatalog(), '0.0.0'),
     isitagentready: stub('isitagentready'),
     isagentready: stub('isagentready'),
     afdocs: stub('afdocs'),

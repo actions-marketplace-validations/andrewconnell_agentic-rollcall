@@ -22,7 +22,7 @@ export type ProblemMessages = Map<string, Partial<Record<ScannerId, string[]>>>;
 
 const ENTRY_KEYS = ['rule', 'reason', 'pin'];
 
-function isText(value: unknown): value is string {
+export function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
@@ -33,11 +33,11 @@ function collapsed(message: string): string {
 
 // A key or id to put after what was wrong. Anything longer or odder than
 // an id may be the contents of the wrong file, and is left out.
-function quoted(value: string): string {
+export function quoted(value: string): string {
   return /^[A-Za-z0-9_.-]{1,64}$/.test(value) ? ` '${value}'` : '';
 }
 
-function checkKeys(map: Record<string, unknown>, known: string[], where: string): void {
+export function checkKeys(map: Record<string, unknown>, known: string[], where: string): void {
   const unknown = Object.keys(map).find((key) => !known.includes(key));
   if (unknown !== undefined) throw new Error(`${where}: unknown key${quoted(unknown)}`);
 }
@@ -53,7 +53,8 @@ function parsePin(value: unknown, rule: CatalogRule, where: string): AcceptEntry
         `${where}: unknown scanner${quoted(scanner)} under 'pin', use ${SCANNER_IDS.join(', ')}`,
       );
     }
-    if (!rule.checks[scanner as ScannerId]?.length) {
+    // the own scanner may check any rule, and the catalog maps it to none
+    if (scanner !== 'rollcall' && !rule.checks[scanner as ScannerId]?.length) {
       throw new Error(
         `${where}: no check of '${scanner}' is mapped to rule '${rule.id}', so this pin cannot match`,
       );
@@ -143,8 +144,8 @@ export function applyAcceptList(
   const accepted = new Map<string, NonNullable<Report['rows'][number]['accepted']>>();
   for (const { rule, reason, pin } of entries) {
     const row = report.rows.find(({ ruleId }) => ruleId === rule);
-    if (row === undefined) continue;
-    if (row.verdict === 'pass' || row.verdict === 'skip') {
+    // an own run has no row for a rule it did not run
+    if (row === undefined || row.verdict === 'pass' || row.verdict === 'skip') {
       unused.push(rule);
       continue;
     }

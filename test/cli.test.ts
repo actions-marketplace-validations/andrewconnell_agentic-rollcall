@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cli, liveIo, type CliIo } from '../src/cli.ts';
@@ -31,6 +32,9 @@ describe('the CLI', () => {
     expect(result.out).toContain('agentic-rollcall scan <url...>');
     expect(result.out).toContain('--accept-file <path>');
     expect(result.out).toContain('do not print the summary');
+    for (const text of ['--config <path>', '--profile <a,b>', 'afdocs, rollcall']) {
+      expect(result.out).toContain(text);
+    }
   });
 
   it.each<[string, string[], string]>([
@@ -40,6 +44,10 @@ describe('the CLI', () => {
     ['scan with no URL', ['scan'], 'give at least one URL'],
     ['a flag with no value', ['scan', 'https://a.test/', '--scanners'], '--scanners'],
     ['a bad value', ['scan', 'https://a.test/', '--fail-on', 'warn'], 'fail-on must be none or fail'],
+    ['a bad profile', ['scan', 'https://a.test/', '--scanners', 'rollcall', '--profile', 'shop'],
+      "unknown profile 'shop'"],
+    ['a profile without rollcall', ['scan', 'https://a.test/', '--profile', 'docs'],
+      'profile: needs scanners to include rollcall'],
   ])('exits 2 with usage on stderr for %s', async (_, argv, message) => {
     const result = await invoke(argv);
     expect(result).toMatchObject({ code: 2, out: '', written: [] });
@@ -56,6 +64,27 @@ describe('the CLI', () => {
     expect(result.err).toContain('isitagentready: sending 2 URLs to isitagentready.com\n');
     expect(result.written).toHaveLength(5);
     expect(result.written[0]).toMatch(/^out/);
+  });
+
+  it('runs the own scanner from the site of its config file, with no URL', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'rollcall-'));
+    // no sitemap: the stub answers every request with an empty body
+    const config = join(folder, 'rollcall.yml');
+    writeFileSync(config, 'site: https://a.test\npages: { list: [/, /pricing] }\n');
+    try {
+      const result = await invoke(['scan', '--scanners', 'rollcall', '--config', config, '--profile', 'docs']);
+
+      expect(result).toMatchObject({ code: 0 });
+      expect(result.err).toContain(
+        'rollcall: checking https://a.test/ from this machine; no URL is sent to a scanning service\n',
+      );
+      expect(result.err).not.toContain('scan failed');
+      expect(result.out).toContain('Profiles: docs');
+      expect(result.out).toContain('2 pages; local');
+      expect(result.written).toHaveLength(5);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
   });
 
   it('passes the other flags on, and --quiet prints no summary', async () => {
@@ -76,7 +105,7 @@ describe('the CLI', () => {
       out: '',
       err: 'agentic-rollcall: 1 rule fails, and fail-on is fail. See "Fix first" in the scorecard: agentic-rollcall/scorecard.md\n',
     });
-    expect(seen).toEqual({ urls: ['http://localhost:1/'], afdocsConfig: {
+    expect(seen).toEqual({ urls: ['http://localhost:1/'], own: null, afdocsConfig: {
       url: 'https://example.com', pages: expect.any(Array), options: { requestDelay: 500 },
     } });
   });
