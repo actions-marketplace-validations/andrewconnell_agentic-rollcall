@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OwnOptions, SitemapSource } from '../../src/own/config.ts';
+import type { Fetched } from '../../src/own/fetcher.ts';
+import { NotReadError } from '../../src/own/files.ts';
 import { selectPages, sitemapPages } from '../../src/own/pages.ts';
 
 const SITE = 'https://a.test/';
@@ -11,13 +13,17 @@ const index = (...locs: string[]): string =>
   `<sitemapindex>${locs.map((loc) => `<sitemap><loc>${loc}</loc></sitemap>`).join('')}</sitemapindex>`;
 const on = (...paths: string[]): string[] => paths.map((path) => `https://a.test${path}`);
 
+const answer = ({ url = MAP, ...over }: Partial<Fetched>): Fetched => ({
+  url, finalUrl: url, status: 200, headers: new Headers(), body: '', bytes: 0, truncated: false, redirects: [], ...over,
+});
+
 // answers from `bodies`; a URL that is not there is a 404
 function stub(bodies: Record<string, string>) {
   const asked: string[] = [];
   const get = async (url: string) => {
     asked.push(url);
     const body = bodies[url];
-    return body === undefined ? { status: 404, body: '' } : { status: 200, body };
+    return body === undefined ? answer({ url, status: 404 }) : answer({ url, body });
   };
   return { asked, get };
 }
@@ -53,8 +59,14 @@ describe('selectPages', () => {
   });
 
   it('refuses a sitemap that was cut off', async () => {
-    const get = async () => ({ status: 200, body: urlset(...on('/c')), truncated: true });
+    const get = async () => answer({ body: urlset(...on('/c')), truncated: true });
     await expect(selectPages(options([], {}), { get })).rejects.toThrow(`the sitemap ${MAP} is larger than 5 MB`);
+  });
+
+  it('keeps every page that the caller configures, whatever its address', async () => {
+    const paths = on('/delete-account', '/login', '/docs/authorization', '/x?client_id=1');
+    expect(await selectPages(options([], {}), stub({ [MAP]: urlset(...paths) }))).toEqual({ pages: paths, dropped: 0 });
+    expect(await chosen(options(paths), stub({}))).toEqual(paths);
   });
 
   it('cuts the pages to maxPages, and counts those it leaves out', async () => {
@@ -226,6 +238,28 @@ describe('selectPages', () => {
     ])('%s', async (_name, url, bodies, message) => {
       await expect(selectPages(options(on('/a'), { url }), stub(bodies))).rejects.toThrow(new Error(message));
     });
+  });
+});
+
+describe('an index of sitemaps with any words in their names', () => {
+  const names = on('/book-sitemap.xml', '/download-sitemap.xml', '/address-sitemap.xml', '/sitemaps/orders.xml', '/downloads/sitemap.xml', '/orders/pages.txt');
+
+  it.each(names)('is read whole: %s', async (name) => {
+    expect(await selectPages(options([], {}), stub({ [MAP]: index(name), [name]: urlset(...on('/x')) }))).toEqual({ pages: on('/x'), dropped: 0 });
+  });
+
+  it('goes on without one that is not asked, and says why', async () => {
+    const away = 'https://cdn.test/orders.xml';
+    const held = [`${away} was not asked: its address holds "order", and asking it could change something`];
+    const bodies = { [MAP]: index(away, names[0]!), [names[0]!]: urlset(...on('/x')) };
+    const fetcher = stub(bodies);
+    expect(await selectPages(options([], {}), fetcher)).toEqual({ pages: on('/x'), dropped: 0, held });
+    expect(fetcher.asked).toEqual([MAP, names[0]]);
+    // a list is another source of pages, and without one there is nothing to scan
+    const alone = { [MAP]: index(away) };
+    expect(await selectPages(options(on('/a'), {}), stub(alone))).toEqual({ pages: on('/a'), dropped: 0, held });
+    await expect(selectPages(options([], {}), stub(alone))).rejects.toThrow(new Error(held[0]));
+    await expect(sitemapPages([MAP], { get: async (url) => { if (url !== MAP) throw new NotReadError('held'); return stub(alone).get(url); } })).rejects.toThrow('held');
   });
 });
 
