@@ -2,17 +2,21 @@
 import type { Check } from '../own/check.ts';
 import { aiCrawlerRules } from './ai-crawler-rules.ts';
 import { agentSearch } from './agent-search.ts';
+import { agentSkillsIndex } from './agent-skills-index.ts';
 import { aiCrawlersAllowed } from './ai-crawlers-allowed.ts';
 import { aiTxt } from './ai-txt.ts';
 import { authorAttribution } from './author-attribution.ts';
 import { ariaHiddenUse } from './aria-hidden-use.ts';
 import { botHttpAccess } from './bot-http-access.ts';
+import { bulkDataKeptOut } from './bulk-data-kept-out.ts';
 import { cacheHeaders } from './cache-headers.ts';
 import { contentDates } from './content-dates.ts';
 import { contentSecurityPolicy } from './content-security-policy.ts';
 import { contentSignals } from './content-signals.ts';
 import { contentStartsEarly } from './content-starts-early.ts';
 import { contentUsage } from './content-usage.ts';
+import { developerDocsLinked } from './developer-docs-linked.ts';
+import { docsPagesStructured } from './docs-pages-structured.ts';
 import { documentTitle } from './document-title.ts';
 import { faqStructuredData } from './faq-structured-data.ts';
 import { frameProtection } from './frame-protection.ts';
@@ -23,13 +27,23 @@ import { htmlTextSize } from './html-text-size.ts';
 import { https } from './https.ts';
 import { imageAltText } from './image-alt-text.ts';
 import { indexingAllowed } from './indexing-allowed.ts';
+import { linkHeaders } from './link-headers.ts';
 import { linkText } from './link-text.ts';
+import { llmsTxtCoverage } from './llms-txt-coverage.ts';
+import { llmsTxtLinksMarkdown } from './llms-txt-links-markdown.ts';
 import { llmsTxtLinksResolve } from './llms-txt-links-resolve.ts';
+import { llmsTxtPointerHtml } from './llms-txt-pointer-html.ts';
+import { llmsTxtPointerMarkdown } from './llms-txt-pointer-markdown.ts';
 import { llmsTxtSize } from './llms-txt-size.ts';
 import { llmsTxtStructure } from './llms-txt-structure.ts';
 import { llmsTxt } from './llms-txt.ts';
 import { loginWallAlternative } from './login-wall-alternative.ts';
+import { markdownCodeFences } from './markdown-code-fences.ts';
+import { markdownComplete } from './markdown-complete.ts';
+import { markdownLinksPortable } from './markdown-links-portable.ts';
+import { markdownSize } from './markdown-size.ts';
 import { markdownNegotiation } from './markdown-negotiation.ts';
+import { markdownParity } from './markdown-parity.ts';
 import { markdownUrlsCheck } from './markdown-urls.ts';
 import { missingPagesReturn404 } from './missing-pages-return-404.ts';
 import { nlwebAsk } from './nlweb-ask.ts';
@@ -40,6 +54,7 @@ import { pageLanguage } from './page-language.ts';
 import { redirectsAreSimple } from './redirects-are-simple.ts';
 import { referrerPolicy } from './referrer-policy.ts';
 import { robotsTxt } from './robots-txt.ts';
+import { sdkOrCli } from './sdk-or-cli.ts';
 import { semanticLandmarks } from './semantic-landmarks.ts';
 import { serverRenderedContent } from './server-rendered-content.ts';
 import { sharedTrainingToken } from './shared-training-token.ts';
@@ -48,20 +63,25 @@ import { sitemap } from './sitemap.ts';
 import { structuredDataLinked } from './structured-data-linked.ts';
 import { structuredDataPageType } from './structured-data-page-type.ts';
 import { structuredDataValid } from './structured-data-valid.ts';
+import { tabbedContentHeadings } from './tabbed-content-headings.ts';
+import { tabbedContentSize } from './tabbed-content-size.ts';
 import { tdmrep } from './tdmrep.ts';
 import { trainingCrawlerPolicy } from './training-crawler-policy.ts';
 import { trustPages } from './trust-pages.ts';
 import { webBotAuth } from './web-bot-auth.ts';
 
 export const CHECKS: ReadonlyMap<string, Check> = new Map([
-  robotsTxt, sitemap, llmsTxt, llmsTxtStructure, llmsTxtLinksResolve, llmsTxtSize, aiCrawlersAllowed, botHttpAccess, missingPagesReturn404,
+  robotsTxt, sitemap, llmsTxt, llmsTxtStructure, llmsTxtLinksResolve, llmsTxtLinksMarkdown, llmsTxtCoverage,
+  llmsTxtSize, aiCrawlersAllowed, botHttpAccess, missingPagesReturn404,
   aiCrawlerRules, trainingCrawlerPolicy, sharedTrainingToken, contentSignals, contentUsage,
-  tdmrep, aiTxt, webBotAuth, agentSearch, nlwebAsk,
+  tdmrep, aiTxt, webBotAuth, agentSearch, nlwebAsk, linkHeaders, agentSkillsIndex,
   https, hsts, contentSecurityPolicy, nosniff, frameProtection, referrerPolicy,
   indexingAllowed, serverRenderedContent, documentTitle, headingOrder, semanticLandmarks,
   pageLanguage, imageAltText, linkText, markdownNegotiation, markdownUrlsCheck,
+  markdownSize, markdownCodeFences, markdownLinksPortable, markdownComplete, markdownParity, bulkDataKeptOut,
+  tabbedContentSize, tabbedContentHeadings, llmsTxtPointerMarkdown, llmsTxtPointerHtml, developerDocsLinked,
   structuredDataValid, structuredDataPageType, structuredDataLinked, faqStructuredData, siteIdentity,
-  contentDates, authorAttribution, trustPages,
+  contentDates, docsPagesStructured, authorAttribution, trustPages, sdkOrCli,
   noLoginWall, loginWallAlternative, noBotInterference, redirectsAreSimple, cacheHeaders,
   htmlTextSize, htmlDownloadSize, contentStartsEarly, ariaHiddenUse,
 ].map((check) => [check.rule, check]));

@@ -20,6 +20,12 @@ export type Check =
     judgeUnread?(response: Fetched, ctx: SiteContext): Promise<Finding | null>;
   };
 
+/** An address that no site has. */
+export const MISSING_PATH = '/rollcall-missing-page-check-7f3a9c';
+
+/** True when what `before` characters of `all` come before is near the start. */
+export const isEarly = (before: number, all: number): boolean => before <= 5_000 || before <= all * 0.1;
+
 /** What went wrong. `fetch failed` alone says nothing; its cause does. */
 export function reasonOf(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
@@ -101,8 +107,8 @@ export function headerAsFound(name: string, value: string): string {
 
 // elements whose text a reader of the page does not see
 const UNSEEN = new Set(['script', 'style', 'template', 'noscript']);
-// elements that a browser sets apart from the text around them
-const BLOCKS = new Set([
+/** The elements that a browser sets apart from the text around them, by name. */
+export const BLOCKS: ReadonlySet<string> = new Set([
   'address', 'article', 'aside', 'blockquote', 'body', 'br', 'caption', 'dd', 'details', 'dialog', 'div',
   'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'head', 'header', 'hr', 'html', 'li', 'main', 'nav', 'ol', 'option', 'p', 'pre', 'section', 'summary',
@@ -117,18 +123,56 @@ const BLOCKS = new Set([
 const SLASH_END = /(=[^\s"'<>=]*\/)>/g;
 const SET_APART = '/\f>';
 
+// The parser looks for the end of a comment again from each `<!--`, to the end
+// of the page when there is none, which takes minutes for a page full of them.
+// After this many without an end, a form feed keeps the rest from being looked
+// at. They stay text, as they are to the parser without it.
+const OPEN_COMMENTS = 100;
+
+function boundComments(body: string): string {
+  const ended = body.lastIndexOf('-->') + 1;
+  let open = 0;
+  return body.slice(0, ended)
+    + body.slice(ended).replace(/<!--/g, (start) => ((open += 1) > OPEN_COMMENTS ? '<\f!--' : start));
+}
+
+/**
+ * Runs `work`, a parse, without the parser's removal of each new text from its
+ * parent before it is added there. That removal copies the list of the
+ * parent's children, so the time grew with the square of their number, and it
+ * never finds the text: a parse only adds. The parser is shared with afdocs,
+ * so its class is left as it was found; a parse gives no other code a turn.
+ *
+ * This works around `node-html-parser` 7.1.0. It can go when the parser is
+ * 9.0.2 or later, which fixed the cause, and the trees of that version have
+ * been checked against the tests that pin them.
+ */
+function onlyAdding<T>(work: () => T): T {
+  const owned = Object.hasOwn(TextNode.prototype, 'remove');
+  const { remove } = TextNode.prototype;
+  TextNode.prototype.remove = function kept() { return this; };
+  try {
+    return work();
+  } finally {
+    // an inherited method is put back by taking ours away
+    if (owned) TextNode.prototype.remove = remove;
+    else Reflect.deleteProperty(TextNode.prototype, 'remove');
+  }
+}
+
 /**
  * A page's HTML as a tree, near to the one a browser makes but not the same:
  * the parser repairs less, and takes a `/>` after a quoted value or a space
- * for the end of the element. Unclosed tags do not stall it.
+ * for the end of the element. Takes time in proportion to the page's size,
+ * whatever is in it.
  */
 export function parseHtml(body: string): HTMLElement {
-  return parse(body.replace(SLASH_END, '$1\f>'), {
+  return onlyAdding(() => parse(boundComments(body).replace(SLASH_END, '$1\f>'), {
     // the parser's repair of unclosed tags takes minutes for a few kilobytes of them
     parseNoneClosedTags: true,
     // `pre` is left to be parsed, as its content is HTML
     blockTextElements: { script: true, style: true, noscript: true },
-  });
+  }));
 }
 
 /** A page check's tree. The engine gives page checks only pages that it parsed. */
@@ -145,6 +189,13 @@ export const isBlock = (element: HTMLElement): boolean => BLOCKS.has(tagOf(eleme
 /** True for an element that is hidden from every reader, with all under it. */
 export const isHidden = (element: HTMLElement): boolean =>
   element.hasAttribute('hidden') || element.getAttribute('aria-hidden')?.toLowerCase() === 'true';
+
+const UNSHOWN = /(?:^|;)\s*display\s*:\s*none/i;
+
+/** True for an element that no reader sees as the page loads: a hidden one, a closed dialog, or one not displayed. */
+export const isUnshown = (element: HTMLElement): boolean => isHidden(element)
+  || (tagOf(element) === 'dialog' && !element.hasAttribute('open'))
+  || UNSHOWN.test(element.getAttribute('style') ?? '');
 
 /** The role that `role` gives an element, which is the first one it lists. */
 export const roleOf = (element: HTMLElement): string =>
@@ -210,11 +261,15 @@ export interface Reading {
   skips?: (element: HTMLElement) => boolean;                 // left out, with all under it
   ends?: (element: HTMLElement) => boolean;                  // the text stops before it; never asked of `root`
   standsFor?: (element: HTMLElement) => string | undefined;  // text in place of its content
+  around?: (element: HTMLElement) => [start: string, end: string] | undefined;   // text put before and after its content
+  apart?: boolean;                                           // every element sets its text apart, not only a block
 }
 
 /** The text under `root` in document order, entities decoded, blocks set apart by a space. */
 export function visibleText(root: HTMLElement, reading: Reading = {}): string {
-  const { skips = () => false, ends = () => false, standsFor = () => undefined } = reading;
+  const {
+    skips = () => false, ends = () => false, standsFor = () => undefined, around = () => undefined, apart: allApart = false,
+  } = reading;
   let text = '';
   let apart = false;            // a block began or ended since the last text
   let spaced = true;            // `text` is empty or ends in white space
@@ -234,13 +289,16 @@ export function visibleText(root: HTMLElement, reading: Reading = {}): string {
       const element = node as HTMLElement;
       if (UNSEEN.has(tagOf(element)) || skips(element)) continue;
       if (element !== root && ends(element)) break;
-      if (isBlock(element)) {
+      if (allApart || isBlock(element)) {
         apart = true;
         left.push(null);
       }
+      const marks = around(element);
+      if (marks !== undefined) left.push(marks[1]);
       const instead = standsFor(element);
       if (instead !== undefined) left.push(` ${instead} `);
       else for (let index = node.childNodes.length - 1; index >= 0; index -= 1) left.push(node.childNodes[index]!);
+      if (marks !== undefined) left.push(marks[0]);
     }
   }
   return text;
