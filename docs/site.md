@@ -9,7 +9,7 @@ The template comes from the companion projects, [Zonekeeper](https://github.com/
 | Path | What it is |
 | --- | --- |
 | `site/content/site.yml` | Metadata, links, the hero, the agent prompt, the report tour and the footer. Also the crawler policy of `robots.txt` (`contentSignal`), from which the build writes the `Content-Signal` and `Content-Usage` lines and the group for training crawlers, and the privacy note ([Analytics](#analytics)). |
-| `site/content/sections/*.md` | The prose sections: `modes.md`, `how-it-works.md`, `features.md`, `quick-start.md`. A missing file drops its section and its header link. `modes.md` has no header link. |
+| `site/content/sections/*.md` | The prose sections: `modes.md`, `how-it-works.md`, `features.md`, `quick-start.md`, `faq.md`. A missing file drops its section and its header link. `modes.md` and `faq.md` have no header link. |
 | `site/content/pages/*.md` | The pages of prose: `about.md`, `contact.md` and `privacy.md`. The file name is the path. |
 | `site/content/llms.txt` | The agent runbook, served at `/llms.txt` and as an Agent Skill ([The discovery files](#the-discovery-files)). |
 | `site/content/images/` | Images, and the videos beside them, that the content names as `images/<file>`, copied to `dist/images/`. |
@@ -56,7 +56,8 @@ The loader validates everything and fails the build with the file and the path o
 
 - Strings in `site.yml`, the section files and `llms.txt` can use `{{url}}`, `{{repo}}`, `{{npm}}`, `{{marketplace}}` and `{{version}}`. Single braces, such as `{owner}` in a `gh` command, are left alone.
 - Inline text accepts `code`, **bold** and `[links](https://example.com)`. `{rel=nofollow}` right after a link adds nofollow to it on the page. Nothing else is parsed, and no HTML is ever injected.
-- A section file is YAML front matter (`title`, optional `navLabel` and `intro`) and a body. `modes.md`, `how-it-works.md` and `features.md` use `## Title` blocks with one paragraph each; a mode or a feature sets its icon with `{icon=shield}` after the title. `quick-start.md` uses `1.` list items, each one paragraph with an optional fenced code block indented four spaces.
+- A section file is YAML front matter (`title`, optional `navLabel` and `intro`) and a body. `modes.md`, `how-it-works.md` and `features.md` use `## Title` blocks with one paragraph each; a mode or a feature sets its icon with `{icon=shield}` after the title. `quick-start.md` uses `1.` list items, each one paragraph with an optional fenced code block indented four spaces. `faq.md` uses `## Question?` blocks with one paragraph each, and is the last section of the page.
+- The JSON-LD has the steps of `quick-start.md` as a `HowTo` and the questions of `faq.md` as a `FAQPage`, so it says only what the page shows. An answer says only what the README or the docs say. Google shows no rich result for either on this site. They are for other search engines and for answer engines.
 - A page in `content/pages/` is YAML front matter (`title`, `description` and `type`, a schema.org page type) and a body of `##` headings, paragraphs and `- ` lists. The build adds it to `sitemap.xml` and writes a markdown version beside it. Link it from `footer.links` in `site.yml` and from `llms.txt`; `site/test/pages.test.tsx` checks both. `{{privacyNote}}` is the footer note about analytics, or a sentence that says there are none in a build without them.
 - Image widths and heights are read from the files. A light and dark pair must be the same size.
 - After changing the product name, tagline or description, redraw the social card with `npm run social-image` and commit `public/social.png`. It is deterministic: the same inputs give the same bytes.
@@ -128,7 +129,7 @@ GitHub Pages holds the files, but it sends fixed response headers and ignores `A
 | Header | On | Value |
 | --- | --- | --- |
 | `Strict-Transport-Security`, `X-Content-Type-Options` | everything | one year; `nosniff`. Cloudflare sends these two for the whole domain. |
-| `Content-Security-Policy-Report-Only` | pages | one policy for all the project sites, with a new nonce for each response. It becomes `Content-Security-Policy` once its reports are clean. |
+| `Content-Security-Policy` | pages | one policy for all the project sites, with a new nonce for each response |
 | `X-Frame-Options` | pages | `DENY` |
 | `Referrer-Policy` | pages and their markdown | `strict-origin-when-cross-origin` |
 | `Link` | pages | the page's `index.md`, `/llms.txt` and the AI catalog |
@@ -140,7 +141,7 @@ A client that prefers `text/markdown` gets the page's `index.md` at the page's o
 ### What a change to the site must take into account
 
 - **Response headers** belong in the shared Worker. Do not add a `_headers` file or a `<meta>` policy: GitHub Pages ignores the first, and the second adds a policy on top of the Worker's.
-- **A new third-party host**, for a script, a style, an image, a font, a frame or a call, needs a change to the shared policy first. Once the policy is enforced, the browser blocks a host that it does not list.
+- **A new third-party host**, for a script, a style, an image, a font, a frame or a call, needs a change to the shared policy first. The browser blocks a host that the policy does not list.
 - **An inline script** needs nothing. The Worker puts the nonce on every `<script>` in the page.
 - **Each page needs an `index.md` beside it.** The build writes it.
 - **The custom domain** stays set in this repository's Pages settings. The Worker reads the site from GitHub Pages under that name.
