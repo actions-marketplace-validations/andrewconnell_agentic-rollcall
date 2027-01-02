@@ -43,6 +43,8 @@ Repo tooling is TypeScript run directly by Node type stripping: `node scripts/fo
 
 `dist/` is committed: after any change under `src/` (the own scanner in `src/own/` and `src/rules/` included), to `catalog/rules.json` or to an entry in `catalog/fixes/`, run `npm run build` and commit `dist/` with it. The build also writes `catalog/fixes.generated.json` from the entries: commit it too, and never edit it by hand. The tool reads its version from `package.json` when it runs, so a release does not change `dist/`. The bundles hold every package they import, so a package that `src/` imports goes in `devDependencies`: an npm install of the CLI then adds nothing else.
 
+The project site's response headers, its content policy and its markdown answers come from a Cloudflare Worker shared by the project sites, not from this repo. Never try to set a header in `site/`. Before you add a third-party host to the site, have it added to the shared content policy. See [`docs/site.md`](docs/site.md#how-the-site-is-served).
+
 The project site has its own commands, run from `site/`: `npm run dev`, `npm run build`, `npm run typecheck`, `npm test` and `npm run test:visual`. `site/test/facts.test.ts` checks the page against `README.md`, `action.yml` and the example workflow, so a change to those can need a change to the page.
 
 ## Repo Structure
@@ -104,7 +106,7 @@ Config lives in `release-please-config.json` + `.release-please-manifest.json`, 
 
 > See [`docs/build-code-release.md`](docs/build-code-release.md) for the flow as a diagram and the runbook.
 
-GitHub Actions tests every PR and every push to `main`. `test-package.yml` type-checks, builds and tests the action and CLI, and fails when the committed `dist/` differs from a fresh build. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check. `test-site.yml` tests the project site in `site/`; it runs only for changes to the site or a file the page quotes, so it is not a required check. `site-pages.yml` deploys the site. `site-scan-monthly.yml` scans the live site with this action once a month in both modes, by calling `site-scan-scanners.yml` and `site-scan-rollcall.yml`, which also run by hand. See [`docs/site.md`](docs/site.md).
+GitHub Actions tests every PR and every push to `main`. `test-package.yml` type-checks, builds and tests the action and CLI, and fails when the committed `dist/` differs from a fresh build. `test-scripts.yml` runs the guards, actionlint, zizmor and the lockfile check. `test-site.yml` tests the project site in `site/`; it runs only for changes to the site or a file the page quotes, so it is not a required check. `site-pages.yml` deploys the site. `site-scan-monthly.yml` scans the live site with this action once a month in both modes, by calling `site-scan-scanners.yml` and `site-scan-rollcall.yml`, which also run by hand. `site-pages.yml` calls the second one after a push deploys the site. See [`docs/site.md`](docs/site.md).
 
 `catalog-canary.yml` runs monthly and on demand: it scans the URL in the `CANARY_URL` repository variable with all three scanners and the own scanner and opens an issue labeled `bug`, or comments on the open one, when `catalog/rules.json` no longer matches the checks the three return. `scripts/canary-report.mts` writes the issue body, and lists in the job summary where the own scanner's verdicts differ from the others'. `.github/agentic-rollcall-canary.yml` keeps the own scanner from sending a `POST`, a question or a search, or asking an operation of the site's API. With the variable unset it scans nothing.
 

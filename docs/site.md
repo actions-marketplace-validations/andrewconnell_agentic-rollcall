@@ -8,7 +8,7 @@ The template comes from the companion projects, [Zonekeeper](https://github.com/
 
 | Path | What it is |
 | --- | --- |
-| `site/content/site.yml` | Metadata, links, the hero, the agent prompt, the report tour and the footer. Also the robots.txt content signal (`contentSignal`) and the privacy note ([Analytics](#analytics)). |
+| `site/content/site.yml` | Metadata, links, the hero, the agent prompt, the report tour and the footer. Also the crawler policy of `robots.txt` (`contentSignal`), from which the build writes the `Content-Signal` and `Content-Usage` lines and the group for training crawlers, and the privacy note ([Analytics](#analytics)). |
 | `site/content/sections/*.md` | The prose sections: `modes.md`, `how-it-works.md`, `features.md`, `quick-start.md`. A missing file drops its section and its header link. `modes.md` has no header link. |
 | `site/content/pages/*.md` | The pages of prose: `about.md`, `contact.md` and `privacy.md`. The file name is the path. |
 | `site/content/llms.txt` | The agent runbook, served at `/llms.txt` and as an Agent Skill ([The discovery files](#the-discovery-files)). |
@@ -117,19 +117,69 @@ To refresh the baselines after an intended visual change:
 1. Look at the changed PNGs before you commit them.
 1. Run `npm run test:visual` to confirm both platforms pass.
 
+## How the site is served
+
+```text
+browser or agent -> Cloudflare -> shared Worker -> GitHub Pages
+```
+
+GitHub Pages holds the files, but it sends fixed response headers and ignores `Accept`. One Cloudflare Worker in front of all the `andrewconnell.com` project sites adds what is missing ([ADR 0020](adrs/0020-response-headers-come-from-a-shared-worker.md)). It is not in this repo, and a deploy of the site needs no Cloudflare token.
+
+| Header | On | Value |
+| --- | --- | --- |
+| `Strict-Transport-Security`, `X-Content-Type-Options` | everything | one year; `nosniff`. Cloudflare sends these two for the whole domain. |
+| `Content-Security-Policy-Report-Only` | pages | one policy for all the project sites, with a new nonce for each response. It becomes `Content-Security-Policy` once its reports are clean. |
+| `X-Frame-Options` | pages | `DENY` |
+| `Referrer-Policy` | pages and their markdown | `strict-origin-when-cross-origin` |
+| `Link` | pages | the page's `index.md`, `/llms.txt` and the AI catalog |
+| `Vary` | pages and their markdown | `Accept` |
+| `Cache-Control` | everything | `private, no-cache` for HTML, `max-age=600` for other files |
+
+A client that prefers `text/markdown` gets the page's `index.md` at the page's own address. A page without one gets HTML.
+
+### What a change to the site must take into account
+
+- **Response headers** belong in the shared Worker. Do not add a `_headers` file or a `<meta>` policy: GitHub Pages ignores the first, and the second adds a policy on top of the Worker's.
+- **A new third-party host**, for a script, a style, an image, a font, a frame or a call, needs a change to the shared policy first. Once the policy is enforced, the browser blocks a host that it does not list.
+- **An inline script** needs nothing. The Worker puts the nonce on every `<script>` in the page.
+- **Each page needs an `index.md` beside it.** The build writes it.
+- **The custom domain** stays set in this repository's Pages settings. The Worker reads the site from GitHub Pages under that name.
+- **A local preview** sends none of these headers.
+
+### When the site breaks
+
+| Problem | What to do |
+| --- | --- |
+| A page has the wrong content | It is the site. Fix it here and deploy. |
+| The console shows a blocked resource | It is the policy. Have the host added to it, or the policy set back to report-only. |
+| A header or the markdown is wrong, or several project sites fail at once | It is the Worker. Have its last change reverted. |
+
+To take the site off Cloudflare, the owner of the domain sets its DNS record back to DNS only. Visitors then reach GitHub Pages directly, without the headers.
+
+> [!WARNING]
+> Check GitHub's own certificate for the site first. Browsers that have visited refuse the site for a year without a valid one, and GitHub may not renew it while the record goes through Cloudflare. When it is no longer valid, leave the record as it is and have the Worker fixed or taken out of the path instead.
+
+This shows the dates of GitHub's certificate. The name is the one that GitHub Pages answers for:
+
+```bash
+echo | openssl s_client -connect andrewconnell.github.io:443 \
+  -servername agentic-rollcall.andrewconnell.com 2>/dev/null |
+  openssl x509 -noout -subject -enddate
+```
+
 ## CI, deploy and scans
 
-The site is built to `site/dist/` and served from GitHub Pages at `https://agentic-rollcall.andrewconnell.com/`. None of its workflows is a required check, and none of them cuts a release: `release-please-config.json` excludes `site`.
+The site is built to `site/dist/` and published to GitHub Pages. Visitors reach it at `https://agentic-rollcall.andrewconnell.com/` through Cloudflare ([How the site is served](#how-the-site-is-served)). None of its workflows is a required check, and none of them cuts a release: `release-please-config.json` excludes `site`.
 
 ### Workflows
 
 | Workflow | Runs on | Jobs |
 | --- | --- | --- |
 | `test-site.yml` | pull requests and pushes to `main` that touch `site/` or a file the page quotes (the root `package.json`, `README.md`, `action.yml` and `examples/`), and by hand | `unit`: `npm ci`, `typecheck`, `test` and `build` in `site/`. `visual`: builds, runs `build:analytics-test`, then `npm run test:visual:linux -- --no-build` in the official Playwright container. |
-| `site-pages.yml` | pushes to `main` that touch `site/`, the root `package.json` (a release changes the version the page shows) or the workflow, and by hand | `build`: the same unit gate, then builds with analytics and uploads `site/dist` as the Pages artifact. `deploy`: publishes it to the `github-pages` environment. |
+| `site-pages.yml` | pushes to `main` that touch `site/`, the root `package.json` (a release changes the version the page shows) or the workflow, and by hand | `build`: the same unit gate, then builds with analytics and uploads `site/dist` as the Pages artifact. `deploy`: publishes it to the `github-pages` environment. `scan`: after a push, calls `site-scan-rollcall.yml` against the live site. |
 | `site-scan-monthly.yml` | the 1st of each month, 14:17 UTC, and by hand | `scanners` and `rollcall`: call the two workflows below at the same time. |
 | `site-scan-scanners.yml` | by hand (input `url`), and from `site-scan-monthly.yml` | `scan`: runs this repo's own action against the site with the three scanners ([Agent scans](#agent-scans)). |
-| `site-scan-rollcall.yml` | by hand (inputs `url` and `profile`), and from `site-scan-monthly.yml` | `scan`: the same with Rollcall's own scanner. |
+| `site-scan-rollcall.yml` | by hand (inputs `url` and `profile`), from `site-scan-monthly.yml`, and from `site-pages.yml` after a push deploys the site | `scan`: the same with Rollcall's own scanner. |
 
 `test-site.yml` is path-filtered, so it is not a required check: a required check that never reports leaves every other pull request pending. `site-pages.yml` runs the unit gate again before it deploys. The facts test compares the page with the README, `action.yml` and the example workflow, so a change to any of them can fail it.
 
@@ -154,12 +204,14 @@ The run uses `--update-snapshots=all`, which also rewrites baselines carrying su
 
 ### Agent scans
 
-Both scan workflows run the action from the checked-out commit (`uses: ./`), so the site also tries out the action before a release. No scan follows a deploy: to scan a change, run one of them from the Actions tab.
+Both scan workflows run the action from the checked-out commit (`uses: ./`), so the site also tries out the action before a release. Rollcall's own scanner also runs after each push that deploys the site, as the last job of `site-pages.yml`.
 
 | Workflow | Judged by | Where the site's URL goes | Artifacts |
 | --- | --- | --- | --- |
 | `site-scan-scanners.yml` | the three scanners | the two hosted scanners | `agentic-rollcall-three-scanners`, `report-three-scanners.html` |
 | `site-scan-rollcall.yml` | Rollcall's own scanner, with the `content` profile unless `profile` names others | no scanning service | `agentic-rollcall-own-scanner`, `report-own-scanner.html` |
+
+afdocs reads every page in the sitemap. The workflow lists the pages just before the scan, and the job fails when it cannot. Otherwise afdocs would pick a random sample, which could pass for a full audit. A run by hand for another URL uses the sample.
 
 The scorecard goes to the job summary. The first artifact holds the report files, and the second is the readable report on its own, to open in a browser. Their names differ because the monthly run holds both.
 

@@ -59,7 +59,7 @@ Tests gate pull requests. Every PR and every push to `main` runs:
 | `test-scripts.yml` | `Audit workflows with zizmor` | zizmor at medium severity and above |
 | `test-scripts.yml` | `Verify workflow lockfile` | `gh actions-lock --verify` |
 
-`test-site.yml` type-checks, tests and builds the project site in `site/`, then runs its linux visual snapshots. It is path-filtered, so it is not a required check ([`site.md`](site.md#ci-deploy-and-scans)). `site-pages.yml` runs the unit gate again and deploys the site, and `site-scan-monthly.yml` scans the live site once a month in both modes.
+`test-site.yml` type-checks, tests and builds the project site in `site/`, then runs its linux visual snapshots. It is path-filtered, so it is not a required check ([`site.md`](site.md#ci-deploy-and-scans)). `site-pages.yml` runs the unit gate again and deploys the site, and scans it with Rollcall's own scanner after a push. `site-scan-monthly.yml` scans the live site once a month in both modes.
 
 `package-tests` is the roll-up of the test jobs in `test-package.yml`, so the required check keeps one name.
 
@@ -276,7 +276,7 @@ REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
 
 1. On npmjs.com, open the `@andrewconnell/agentic-rollcall` package settings and add a trusted publisher: GitHub Actions, organization or user `andrewconnell`, repository `agentic-rollcall`, workflow `release-please.yml`, environment `npm-publish`. Under **Allowed actions**, tick **Allow npm publish** and leave **Allow npm dist-tag** unticked. Then, under **Publishing access**, select **Require two-factor authentication and disallow tokens**. A new trusted publisher expires when no publish uses it within 2 days, so add it shortly before a release.
 
-1. Set up GitHub Pages for the project site. Verify the parent domain at the account level first (**Settings** → **Pages** → **Verified domains**), so that no other account can claim the name. Then, in the repository's Pages settings, choose **GitHub Actions** as the source and set the custom domain `agentic-rollcall.andrewconnell.com`. Add a CNAME from that name to `andrewconnell.github.io`, DNS only, and turn on **Enforce HTTPS** once GitHub has issued the certificate.
+1. Set up GitHub Pages for the project site. Verify the parent domain at the account level first (**Settings** → **Pages** → **Verified domains**), so that no other account can claim the name. Then, in the repository's Pages settings, choose **GitHub Actions** as the source and set the custom domain `agentic-rollcall.andrewconnell.com`. Add a CNAME from that name to `andrewconnell.github.io`, DNS only, and turn on **Enforce HTTPS** once GitHub has issued the certificate. The record goes through Cloudflare only after that ([`site.md`](site.md#how-the-site-is-served)).
 1. Set the variables in [`site.md`](site.md#analytics) to the site's analytics ids. Each is optional, and an unset one leaves its system off.
 1. Set the variable `CANARY_URL` to the site the monthly catalog canary scans. Its URL is sent to the hosted scanners, and the runner itself requests it for `afdocs` and `rollcall`.
 
